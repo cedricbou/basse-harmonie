@@ -1,0 +1,85 @@
+import { useEffect, useRef } from 'react'
+import { Button } from '../../components/Button'
+import { getInterval, INTERVALS } from '../../core/interval'
+import type { Notation } from '../../core/note'
+import { getExercise } from '../../exercises'
+import type { SessionResult, SessionState } from '../../session'
+import { answerLabel, capitalize, plural, recap } from '../wording'
+
+function weakIntervals(results: readonly SessionResult[]) {
+  return INTERVALS.map(({ id }) => {
+    const asked = results.filter(({ question }) => question.question.interval === id)
+    return { id, attempts: asked.length, errors: asked.filter(({ check }) => !check.correct).length }
+  })
+    .filter(({ errors }) => errors > 0)
+    .sort((a, b) => b.errors - a.errors || b.errors / b.attempts - a.errors / a.attempts)
+}
+
+export interface SummaryScreenProps {
+  session: SessionState
+  notation: Notation
+  onRedo: () => void
+  onHome: () => void
+}
+
+export function SummaryScreen({ session, notation, onRedo, onHome }: SummaryScreenProps) {
+  const { config, results, score } = session
+  const missed = results.filter(({ check }) => !check.correct)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    headingRef.current?.focus({ preventScroll: true })
+  }, [])
+
+  return (
+    <main className="mx-auto grid max-w-2xl gap-8 px-4 py-8">
+      <header>
+        <h1 ref={headingRef} tabIndex={-1} className="text-xl font-bold outline-none!">
+          {config.mode === 'daily' ? 'Session du jour terminée' : `${getExercise(config.exercise).title} : bilan`}
+        </h1>
+        <p className="mt-2 text-5xl font-bold tabular-nums" data-testid="score">
+          {score} <span className="text-2xl text-muted">sur {results.length}</span>
+        </p>
+        {missed.length === 0 && <p className="mt-2 font-semibold text-ok">Aucune erreur, bravo.</p>}
+      </header>
+
+      <div className="flex flex-wrap gap-3">
+        <Button onClick={onRedo}>{config.mode === 'daily' ? 'Refaire une session' : 'Recommencer'}</Button>
+        <Button variant="secondary" onClick={onHome}>Retour à l’accueil</Button>
+      </div>
+
+      {missed.length > 0 && (
+        <>
+          <section>
+            <h2 className="text-lg font-bold">Intervalles à retravailler</h2>
+            <ul className="mt-2 grid gap-1">
+              {weakIntervals(results).map(({ id, attempts, errors }) => (
+                <li key={id} className="flex justify-between gap-4">
+                  <span>{capitalize(getInterval(id).name)}</span>
+                  <span className="text-muted">{plural(errors, 'erreur')} sur {attempts}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section>
+            <h2 className="text-lg font-bold">Questions ratées</h2>
+            <ul className="mt-2 divide-y divide-line" data-testid="missed">
+              {missed.map((result) => {
+                const { prompt, solution } = recap(result, notation)
+                return (
+                  <li key={result.question.id} className="py-3">
+                    <p className="text-sm text-muted">{getExercise(result.question.exercise).title}</p>
+                    <p>
+                      {prompt} : <strong className="text-ok">{solution}</strong>
+                    </p>
+                    <p className="text-sm text-muted">Ta réponse : {answerLabel(result, notation)}</p>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        </>
+      )}
+    </main>
+  )
+}

@@ -1,0 +1,139 @@
+@import "tailwindcss";
+
+/*
+ * Palette taken from the instrument: nickel and rosewood for the surfaces,
+ * a "Lake Placid" blue body as the only accent. The dark tokens are listed
+ * twice (system preference, explicit choice): keep both blocks identical.
+ * Components use the tokens only, never Tailwind's `dark:` variant.
+ */
+:root {
+  color-scheme: light;
+  --bg: #e4e7e5;
+  --surface: #f5f7f5;
+  --sunk: #d3d8d5;
+  --ink: #231b18;
+  --muted: #554a45;
+  --line: #b7bdb9;
+  --line-strong: #737a76;
+  --accent: #1c5f84;
+  --on-accent: #ffffff;
+  --accent-soft: #c9dfea;
+  --ok: #1f6239;
+  --ok-soft: #cce3d1;
+  --bad: #9c2626;
+  --bad-soft: #f2d6d1;
+  --wood: #4d3026;
+  --wood-grain: #412720;
+  --headstock: #6b4636;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #1d1714;
+    --surface: #2b231f;
+    --sunk: #120e0c;
+    --ink: #f0eae5;
+    --muted: #bcb0a8;
+    --line: #4a3e38;
+    --line-strong: #93867e;
+    --accent: #84bfdc;
+    --on-accent: #10222c;
+    --accent-soft: #24414f;
+    --ok: #8fcd9d;
+    --ok-soft: #213a29;
+    --bad: #f2a195;
+    --bad-soft: #4c2622;
+    --wood: #452b22;
+    --wood-grain: #392219;
+    --headstock: #5d3d30;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1d1714;
+  --surface: #2b231f;
+  --sunk: #120e0c;
+  --ink: #f0eae5;
+  --muted: #bcb0a8;
+  --line: #4a3e38;
+  --line-strong: #93867e;
+  --accent: #84bfdc;
+  --on-accent: #10222c;
+  --accent-soft: #24414f;
+  --ok: #8fcd9d;
+  --ok-soft: #213a29;
+  --bad: #f2a195;
+  --bad-soft: #4c2622;
+  --wood: #452b22;
+  --wood-grain: #392219;
+  --headstock: #5d3d30;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-sunk: var(--sunk);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-wood: var(--wood);
+  --color-wood-grain: var(--wood-grain);
+  --color-headstock: var(--headstock);
+}
+
+/* Always seen on the wood, so identical in both themes. */
+@theme {
+  --color-steel: #cfd2d0;
+  --color-bone: #ece6d8;
+  --color-on-wood: #1c1412;
+  --color-mark-start: #8ecbe8;
+  --color-mark-ok: #a0dbad;
+  --color-mark-bad: #f7aa9e;
+
+  --font-sans: "Avenir Next", Avenir, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --text-sm: 0.875rem;
+  --text-xs: 0.8125rem;
+}
+
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:not(:disabled),
+  label:has(input:not(:disabled)) {
+    cursor: pointer;
+  }
+
+  :focus-visible,
+  label:has(input:focus-visible) {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

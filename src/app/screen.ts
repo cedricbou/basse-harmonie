@@ -1,0 +1,17 @@
+/** Screens reachable from the URL hash. A session in progress is never restored from it. */
+export type Screen = 'accueil' | 'seance' | 'progres' | 'reglages'
+
+const SCREENS: readonly Screen[] = ['accueil', 'seance', 'progres', 'reglages']
+
+export function screenFromHash(hash: string): Screen {
+  return SCREENS.find((screen) => `#${screen}` === hash) ?? 'accueil'
+}
+
+/** The hash only serves the back button: failing to write it is harmless. */
+export function writeHash(screen: Screen): void {
+  try {
+    if (screenFromHash(window.location.hash) !== screen) window.location.hash = screen
+  } catch {
+    // Some sandboxed frames refuse it.
+  }
+}

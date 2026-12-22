@@ -1,0 +1,85 @@
+import type { BassSynth } from '../audio'
+import { Button } from '../components/Button'
+import { SegmentedControl } from '../components/SegmentedControl'
+import { DIRECTION_LABELS, LEVEL_LABELS, type DirectionSetting, type LevelId } from '../core/levels'
+import { parseNote, type Notation } from '../core/note'
+import type { Settings } from '../stats'
+
+export interface SettingsFieldsProps {
+  settings: Settings
+  onChange: (patch: Partial<Settings>) => void
+}
+
+const options = <T extends string>(labels: Record<T, string>) =>
+  (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }))
+
+export function LevelField({ settings, onChange }: SettingsFieldsProps) {
+  return (
+    <SegmentedControl<LevelId>
+      label="Niveau"
+      options={options(LEVEL_LABELS)}
+      value={settings.level}
+      onChange={(level) => onChange({ level })}
+    />
+  )
+}
+
+export function DirectionField({ settings, onChange }: SettingsFieldsProps) {
+  return (
+    <SegmentedControl<DirectionSetting>
+      label="Sens"
+      options={options(DIRECTION_LABELS)}
+      value={settings.direction}
+      onChange={(direction) => onChange({ direction })}
+    />
+  )
+}
+
+const TEST_START = parseNote('C2')!
+const TEST_TARGET = parseNote('G2')!
+
+/** The settings that also apply to a session in progress. */
+export function DisplayAndSoundFields({ settings, onChange, synth }: SettingsFieldsProps & { synth: BassSynth }) {
+  const percent = Math.round(settings.volume * 100)
+  return (
+    <>
+      <SegmentedControl<Notation>
+        label="Nom des notes"
+        options={[{ value: 'solfege', label: 'Do Ré Mi' }, { value: 'anglo', label: 'C D E' }]}
+        value={settings.notation}
+        onChange={(notation) => onChange({ notation })}
+      />
+      <SegmentedControl<'on' | 'off'>
+        label="Son après chaque réponse"
+        options={[{ value: 'on', label: 'Activé' }, { value: 'off', label: 'Coupé' }]}
+        value={settings.sound ? 'on' : 'off'}
+        onChange={(value) => onChange({ sound: value === 'on' })}
+      />
+      {settings.sound && (
+        <div className="grid gap-3">
+          <label className="grid gap-1.5 font-medium">
+            <span className="flex justify-between">
+              Volume <span className="tabular-nums text-muted">{percent} %</span>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={percent}
+              aria-valuetext={`${percent} %`}
+              onChange={(event) => onChange({ volume: Number(event.target.value) / 100 })}
+              className="h-11 w-full accent-accent"
+            />
+          </label>
+          <Button variant="secondary" onClick={() => synth.playInterval(TEST_START, TEST_TARGET)}>
+            Tester le son
+          </Button>
+          <p className="text-sm text-muted">
+            Tu n’entends rien ? Vérifie le volume et le mode silencieux de ton téléphone.
+          </p>
+        </div>
+      )}
+    </>
+  )
+}

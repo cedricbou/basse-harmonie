@@ -1,0 +1,52 @@
+import { DIRECTION_LABELS, LEVEL_LABELS, type DirectionSetting, type LevelId } from '../core/levels'
+import type { Notation } from '../core/note'
+import { readObject, writeObject, type KeyValueStorage } from './storage'
+
+export const SETTINGS_KEY = 'basse-harmonie:settings'
+export const SETTINGS_VERSION = 1
+
+export interface Settings {
+  readonly level: LevelId
+  readonly direction: DirectionSetting
+  readonly notation: Notation
+  readonly sound: boolean
+  /** 0 to 1. */
+  readonly volume: number
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  level: 'N1',
+  direction: 'asc',
+  notation: 'solfege',
+  sound: true,
+  volume: 0.7,
+}
+
+function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
+  return allowed.includes(value as T) ? (value as T) : fallback
+}
+
+/** Never throws. Each invalid field falls back to its default. */
+export function loadSettings(storage: KeyValueStorage | null): Settings {
+  const raw = readObject(storage, SETTINGS_KEY)
+  if (raw?.version !== SETTINGS_VERSION) return DEFAULT_SETTINGS
+  const { level, direction, notation, sound, volume } = raw
+  const defaults = DEFAULT_SETTINGS
+  return {
+    level: oneOf(level, Object.keys(LEVEL_LABELS) as LevelId[], defaults.level),
+    direction: oneOf(
+      direction,
+      Object.keys(DIRECTION_LABELS) as DirectionSetting[],
+      defaults.direction,
+    ),
+    notation: oneOf(notation, ['solfege', 'anglo'], defaults.notation),
+    sound: typeof sound === 'boolean' ? sound : defaults.sound,
+    volume:
+      typeof volume === 'number' && volume >= 0 && volume <= 1 ? volume : defaults.volume,
+  }
+}
+
+/** Never throws. Returns false if nothing was saved. */
+export function saveSettings(storage: KeyValueStorage | null, settings: Settings): boolean {
+  return writeObject(storage, SETTINGS_KEY, { ...settings, version: SETTINGS_VERSION })
+}

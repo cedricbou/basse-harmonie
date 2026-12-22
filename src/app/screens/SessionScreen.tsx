@@ -6,10 +6,10 @@ import { Button } from '../../components/Button'
 import { Feedback } from '../../components/Feedback'
 import { ProgressBar } from '../../components/ProgressBar'
 import { getExercise, type Answer } from '../../exercises'
-import { currentResult, type SessionState } from '../../session'
+import { currentResult, earChoicesOf, type SessionState } from '../../session'
 import { Dialog } from '../Dialog'
 import { DisplayAndSoundFields, type SettingsFieldsProps } from '../settingsFields'
-import { explain, noOrphans, plural, speedNote } from '../wording'
+import { explain, focusLabel, noOrphans, plural, sessionTitle, speedNote } from '../wording'
 import { ExerciseView, type ListeningProps } from './exerciseViews'
 
 export interface SessionScreenProps extends SettingsFieldsProps {
@@ -22,7 +22,7 @@ export interface SessionScreenProps extends SettingsFieldsProps {
   onReplay: () => void
   /** The player is doing something else than answering. */
   onInterrupt: () => void
-  /** Leaves a daily session, or ends a free one. */
+  /** Leaves a daily session or a quiz, or ends a free one. */
   onQuit: () => void
 }
 
@@ -72,9 +72,9 @@ export function SessionScreen({
       <header className="grid gap-1">
         <div className="flex items-center justify-between">
           <Button variant="ghost" className="-ml-3 px-3!" onClick={onQuit}>
-            {config.mode === 'daily' ? 'Quitter' : 'Terminer'}
+            {config.mode === 'free' ? 'Terminer' : 'Quitter'}
           </Button>
-          <p className="hidden font-semibold sm:block">{getExercise(current.exercise).title}</p>
+          <p className="hidden font-semibold sm:block">{config.mode === 'daily' ? getExercise(current.exercise).title : sessionTitle(config)}</p>
           <Button variant="ghost" className="-mr-3 px-3!" onClick={() => {
               onInterrupt()
               setShowSettings(true)
@@ -83,11 +83,11 @@ export function SessionScreen({
           </Button>
         </div>
         {total !== null ? (
-          <ProgressBar value={results.length} max={total} label="Session du jour" />
+          <ProgressBar value={results.length} max={total} label={sessionTitle(config)} />
         ) : (
           <p className="text-sm text-muted">
             {results.length === 0
-              ? 'Entraînement libre'
+              ? `Entraînement libre${config.mode === 'free' && config.focus ? `, ${focusLabel(config.focus)}` : ''}`
               : `${plural(score, 'bonne réponse', 'bonnes réponses')} sur ${results.length}`}
           </p>
         )}
@@ -99,6 +99,7 @@ export function SessionScreen({
             question={current}
             result={result}
             level={config.level}
+            earChoices={earChoicesOf(config)}
             notation={notation}
             onAnswer={onAnswer}
             headingRef={headingRef}
@@ -114,7 +115,7 @@ export function SessionScreen({
               onNext={onNext}
               nextLabel={isLast ? 'Voir le bilan' : 'Suivante'}
               autoFocusNext
-              note={speedNote(result)}
+              note={config.mode === 'lesson' ? null : speedNote(result)}
             >
               {noOrphans(explain(result, notation))}
             </Feedback>

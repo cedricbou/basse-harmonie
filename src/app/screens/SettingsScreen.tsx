@@ -4,7 +4,7 @@ import type { BassSynth } from '../../audio'
 import { getInterval } from '../../core/interval'
 import { staffChoices } from '../../exercises'
 import { AboutSection, InstallSection } from '../About'
-import { DirectionField, DisplayAndSoundFields, LevelField, type SettingsFieldsProps } from '../settingsFields'
+import { DirectionField, DisplayAndSoundFields, LevelField, LowNotesField, type SettingsFieldsProps } from '../settingsFields'
 
 export function SettingsScreen({ synth, ...fields }: SettingsFieldsProps & { synth: BassSynth }) {
   return (
@@ -18,6 +18,7 @@ export function SettingsScreen({ synth, ...fields }: SettingsFieldsProps & { syn
       </div>
       <DirectionField {...fields} />
       <DisplayAndSoundFields {...fields} synth={synth} />
+      <LowNotesField {...fields} />
       <InstallSection />
       <AboutSection />
     </div>

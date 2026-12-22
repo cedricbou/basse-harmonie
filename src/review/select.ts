@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 cedricbou
 // SPDX-License-Identifier: LGPL-3.0-or-later
-import type { Rng } from '../core/generator'
-import type { DirectionSetting, LevelId } from '../core/levels'
+import { pick, type Rng } from '../core/generator'
+import type { IntervalId } from '../core/interval'
+import { directionsFor, type DirectionSetting, type LevelId } from '../core/levels'
 import { earInterval, type Card, type ExerciseId } from '../exercises'
 import { shuffle } from '../session/random'
 import { cardKey, cardPool } from './cards'
@@ -138,6 +139,11 @@ export function planDaily(selection: Selection & { readonly ear: boolean }, rng:
   take(upkeep)
   take(fresh)
   return arrange([...chosen], rng)
+}
+
+/** One of two intervals, at even odds each time so that the next one cannot be guessed. */
+export function pickPair(pair: readonly [IntervalId, IntervalId], direction: DirectionSetting, rng: Rng): Card {
+  return { exercise: 'ear', interval: pick(pair, rng), direction: pick(directionsFor(direction), rng), start: null }
 }
 
 /** Next card of a free practice. `recent`: the cards just asked, latest last. */

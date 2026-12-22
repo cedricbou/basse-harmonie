@@ -4,6 +4,7 @@ import { describe, expect, it, test } from 'vitest'
 import { noteToPositions, positionToMidi } from '../core/fretboard'
 import { transpose, type Direction, type IntervalId } from '../core/interval'
 import { toMidi } from '../core/note'
+import { ALL_REGISTERS, lowerMidi, registerOf, REGISTERS, UPPER_REGISTERS } from '../core/register'
 import { n } from '../core/testUtils'
 import type { Question } from '../core/generator'
 import { createRng } from '../session'
@@ -12,13 +13,16 @@ import {
   checkAnswer,
   COMFORTABLE_REACH,
   earChoices,
+  earTarget,
   earInterval,
   EXERCISES,
   generateExerciseQuestion,
   getExercise,
   isSameQuestion,
-  LOWEST_EAR_MIDI,
+  mistakenPair,
   pickStartPosition,
+  questionsForCard,
+  sharedStarts,
   staffChoices,
   type Card,
   type ExerciseQuestion,
@@ -140,12 +144,11 @@ describe('generation', () => {
     expect(new Set(questions.map((q) => q.question.start.octave))).toEqual(new Set([1, 2, 3]))
   })
 
-  it('by ear: every start, nothing below A1, no double accidentals', () => {
+  it('by ear: every start in the wanted registers, no double accidentals', () => {
     for (const interval of earChoices('N3')) {
       for (const direction of ['asc', 'desc'] as const) {
         const questions = draw(card('ear', interval, null, direction))
         for (const { question: q } of questions) {
-          expect(Math.min(toMidi(q.start), toMidi(q.target))).toBeGreaterThanOrEqual(LOWEST_EAR_MIDI)
           expect(Math.abs(q.target.accidental)).toBeLessThan(2)
           expect(earInterval(q.interval)).toBe(interval)
           expect(q.direction).toBe(direction)
@@ -191,5 +194,95 @@ describe('generation', () => {
     const only = { id: 'q', card: card('spelling', '8ve', 'G#'), rng: () => v }
     const same = generateExerciseQuestion(only).question
     expect(generateExerciseQuestion({ ...only, previous: same }).question).toEqual(same)
+  })
+})
+
+describe('registers', () => {
+  const rng = createRng(3)
+
+  it('cover the instrument without overlap', () => {
+    expect(REGISTERS.map(({ lowest, highest }) => [lowest, highest])).toEqual([[23, 32], [33, 40], [41, 55]])
+    expect([23, 32, 33, 40, 41, 55].map(registerOf)).toEqual(['low', 'low', 'mid', 'mid', 'high', 'high'])
+    expect(lowerMidi(question('C2', '3m', 'desc'))).toBe(33)
+  })
+
+  it('all hold several questions for every interval and direction', () => {
+    for (const interval of earChoices('N3')) {
+      for (const direction of ['asc', 'desc'] as const) {
+        const found = questionsForCard({ exercise: 'ear', interval, direction, start: null })
+        for (const id of ALL_REGISTERS) {
+          const lowers = found.map(lowerMidi).filter((midi) => registerOf(midi) === id)
+          expect(new Set(lowers).size, `${interval} ${direction} ${id}`).toBeGreaterThanOrEqual(3)
+        }
+      }
+    }
+  })
+
+  it.each([
+    [ALL_REGISTERS, 2000],
+    [UPPER_REGISTERS, 2000],
+    [['low'], 50],
+  ] as const)('are drawn evenly for every interval: %j', (registers, count) => {
+    for (const interval of ['2m', '4A', '8ve'] as const) {
+      for (const direction of ['asc', 'desc'] as const) {
+        const card = { exercise: 'ear', interval, direction, start: null } as const
+        const seen = Array.from({ length: count }, () =>
+          registerOf(lowerMidi(generateExerciseQuestion({ id: 'q', card, rng, registers }).question)),
+        )
+        for (const id of ALL_REGISTERS) {
+          const share = seen.filter((other) => other === id).length / count
+          const expected = (registers as readonly string[]).includes(id) ? 1 / registers.length : 0
+          expect(Math.abs(share - expected)).toBeLessThan(0.05)
+        }
+      }
+    }
+  })
+})
+
+describe('listening', () => {
+  it('compares any two intervals from a shared start, on the instrument', () => {
+    const all = earChoices('N3')
+    for (const direction of ['asc', 'desc'] as const) {
+      for (const register of ALL_REGISTERS) {
+        for (const pair of all.flatMap((a) => all.map((b) => [a, b] as const))) {
+          const starts = sharedStarts(pair, direction, [register])
+          expect(new Set(starts.map(toMidi)).size).toBeGreaterThanOrEqual(3)
+          for (const start of starts) {
+            const lowers = pair.map((id) => lowerMidi({ start, target: earTarget(start, id, direction)! }))
+            // The widest interval gives the register; a narrower one going down may end above it.
+            expect(registerOf(Math.min(...lowers))).toBe(register)
+          }
+        }
+      }
+    }
+    // Neighbours always fit both.
+    const starts = sharedStarts(['7M', '8ve'], 'desc', ['low'])
+    expect(starts.every((start) => registerOf(lowerMidi({ start, target: earTarget(start, '7M', 'desc')! })) === 'low')).toBe(true)
+  })
+
+  it('spells the tritone without double accidentals', () => {
+    expect(earTarget(n('C2'), '4A', 'asc')).toEqual(n('F#2'))
+    expect(earTarget(n('F#2'), '4A', 'asc')).toEqual(n('C3'))
+    expect(earTarget(n('G#1'), '4A', 'asc')).toEqual(n('D2'))
+    expect(earTarget(n('B0'), '2m', 'desc')).toBeNull()
+  })
+
+  it('replays a mistake from the same start, moved by an octave if need be', () => {
+    const midi = ({ start, right, wrong, octaves }: ReturnType<typeof mistakenPair>) =>
+      [toMidi(start), toMidi(right), toMidi(wrong), octaves]
+    expect(midi(mistakenPair(question('C2', '5J'), '8ve'))).toEqual([36, 43, 48, 0])
+    expect(midi(mistakenPair(question('C1', '2m', 'desc'), '8ve'))).toEqual([36, 35, 24, 1])
+    expect(midi(mistakenPair(question('F3', '2m'), '8ve'))).toEqual([41, 42, 53, -1])
+    for (const direction of ['asc', 'desc'] as const) {
+      for (const asked of earChoices('N3')) {
+        for (const q of questionsForCard({ exercise: 'ear', interval: asked, direction, start: null })) {
+          for (const chosen of earChoices('N3')) {
+            const [start, right, wrong] = midi(mistakenPair(q, chosen))
+            expect(Math.min(start!, right!, wrong!)).toBeGreaterThanOrEqual(23)
+            expect(Math.max(start!, right!, wrong!)).toBeLessThanOrEqual(55)
+          }
+        }
+      }
+    }
   })
 })

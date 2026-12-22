@@ -3,16 +3,17 @@
 import { useState, type ReactNode, type Ref } from 'react'
 import { Button } from '../../components/Button'
 import { Fretboard, type FretboardMarker } from '../../components/Fretboard'
-import { ReplayIcon } from '../../components/icons'
+import { CheckIcon, CrossIcon, ReplayIcon } from '../../components/icons'
 import { IntervalPicker } from '../../components/IntervalPicker'
 import { EMPTY_CHOICE, NotePicker } from '../../components/NotePicker'
 import { Staff } from '../../components/Staff'
 import { noteToPositions } from '../../core/fretboard'
+import type { IntervalId } from '../../core/interval'
 import type { LevelId } from '../../core/levels'
-import { formatNote, type Notation } from '../../core/note'
+import { formatNote, type Notation, type Note } from '../../core/note'
 import {
-  earChoices,
   earInterval,
+  mistakenPair,
   staffChoices,
   type Answer,
   type EarQuestion,
@@ -30,6 +31,8 @@ interface ViewProps<Q extends ExerciseQuestion> {
   result: SessionResult | null
   /** Level of the session, not of the current settings. */
   level: LevelId
+  /** Choices when asked by ear. */
+  earChoices: readonly IntervalId[]
   notation: Notation
   onAnswer: (answer: Answer) => void
   headingRef: Ref<HTMLHeadingElement>
@@ -44,6 +47,8 @@ export interface ListeningProps {
   /** The browser or the device refused to play. */
   blocked: boolean
   onListen: () => void
+  /** Plays any interval, once the question is answered. */
+  onPlay: (start: Note, target: Note) => void
   onTurnSoundOn: () => void
   /** Drops the ear questions left; only in a daily session. */
   onSkip?: () => void
@@ -151,9 +156,49 @@ function FretboardView({ question, result, notation, onAnswer, headingRef }: Vie
   )
 }
 
-function EarView({ question, result, level, onAnswer, headingRef, listening }: ViewProps<EarQuestion>) {
+/** Hear again the interval played and the one mistaken for it, from the same note. */
+function ListenToBoth({ question, chosen, onPlay }: {
+  question: EarQuestion['question']
+  chosen: IntervalId
+  onPlay: ListeningProps['onPlay']
+}) {
+  const { start, right, wrong, octaves } = mistakenPair(question, chosen)
+  const sides = [
+    { interval: question.interval, target: right, role: 'bonne réponse', tone: 'text-ok! ring-ok!', Icon: CheckIcon },
+    { interval: chosen, target: wrong, role: 'ta réponse', tone: 'text-bad! ring-bad!', Icon: CrossIcon },
+  ]
+  return (
+    <div className="grid gap-2" data-testid="both">
+      <p className="text-center text-sm text-muted">
+        Réécoute les deux depuis la même note
+        {octaves !== 0 && `, une octave plus ${octaves > 0 ? 'haut' : 'bas'} pour rester sur le manche`}.
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        {sides.map(({ interval, target, role, tone, Icon }) => (
+          <Button
+            key={role}
+            variant="secondary"
+            className={`flex-col gap-0! px-2! leading-tight ring-2! ${tone}`}
+            onClick={() => onPlay(start, target)}
+          >
+            <span className="flex items-center gap-1.5">
+              <Icon className="size-4" />
+              {earLabel(interval).name}
+            </span>
+            <span className="flex items-center gap-1.5 text-sm font-normal">
+              <ReplayIcon className="size-4" />
+              {role}
+            </span>
+          </Button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function EarView({ question, result, earChoices, onAnswer, headingRef, listening }: ViewProps<EarQuestion>) {
   const { start, target, interval } = question.question
-  const { canHear, heard, blocked, onListen, onTurnSoundOn, onSkip } = listening
+  const { canHear, heard, blocked, onListen, onPlay, onTurnSoundOn, onSkip } = listening
   const chosen = result?.answer.exercise === 'ear' ? earInterval(result.answer.interval) : null
   const correct = earInterval(interval)
   const skip = onSkip && (
@@ -164,14 +209,17 @@ function EarView({ question, result, level, onAnswer, headingRef, listening }: V
       <>
         <Prompt headingRef={headingRef}>Ce que tu as entendu</Prompt>
         <Staff notes={[start, target]} className="max-w-xs! sm:max-w-md!" />
-        {chosen !== correct && (
-          <IntervalPicker
-            intervals={earChoices(level).filter((id) => id === chosen || id === correct)}
-            onSelect={() => {}}
-            result={{ chosen, correct }}
-            describe={earLabel}
-          />
-        )}
+        {chosen !== correct &&
+          (canHear ? (
+            <ListenToBoth question={question.question} chosen={chosen} onPlay={onPlay} />
+          ) : (
+            <IntervalPicker
+              intervals={earChoices.filter((id) => id === chosen || id === correct)}
+              onSelect={() => {}}
+              result={{ chosen, correct }}
+              describe={earLabel}
+            />
+          ))}
       </>
     )
   }
@@ -206,7 +254,7 @@ function EarView({ question, result, level, onAnswer, headingRef, listening }: V
         </div>
       )}
       <IntervalPicker
-        intervals={earChoices(level)}
+        intervals={earChoices}
         onSelect={(id) => onAnswer({ exercise: 'ear', interval: id })}
         disabled={!heard}
         describe={earLabel}

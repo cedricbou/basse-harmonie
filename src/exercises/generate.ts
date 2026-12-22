@@ -3,20 +3,20 @@
 import { noteToPositions, type Position } from '../core/fretboard'
 import { pick, questionsFor, type Question, type Rng } from '../core/generator'
 import { INTERVALS } from '../core/interval'
-import { isSameSpelling, toMidi } from '../core/note'
+import { isSameSpelling } from '../core/note'
+import { ALL_REGISTERS, lowerMidi, registerOf, type RegisterId } from '../core/register'
 import { earInterval } from './check'
 import type { Card, ExerciseQuestion } from './types'
 
 /** Largest fret distance considered comfortable between start and target. */
 export const COMFORTABLE_REACH = 5
 
-/** By ear, both notes are at A1 or above: phone speakers render nothing lower. */
-export const LOWEST_EAR_MIDI = 33
-
 export interface CardQuestionOptions {
   readonly id: string
   readonly card: Card
   readonly rng: Rng
+  /** By ear: one is drawn first, evenly, whatever the interval. Default: all of them. */
+  readonly registers?: readonly RegisterId[]
   /** Question just asked: not returned again if the card allows another. */
   readonly previous?: Question
 }
@@ -33,9 +33,9 @@ export function isSameQuestion(a: Question, b: Question): boolean {
  */
 export function questionsForCard({ exercise, interval, direction, start }: Card): Question[] {
   if (exercise === 'ear') {
-    return INTERVALS.filter(({ id }) => earInterval(id) === interval)
-      .flatMap(({ id }) => questionsFor('N2', id, direction))
-      .filter((q) => Math.min(toMidi(q.start), toMidi(q.target)) >= LOWEST_EAR_MIDI)
+    return INTERVALS.filter(({ id }) => earInterval(id) === interval).flatMap(({ id }) =>
+      questionsFor('N2', id, direction),
+    )
   }
   return questionsFor('N3', interval, direction).filter(
     (q) => q.start.letter === start?.letter && q.start.accidental === start.accidental,
@@ -56,9 +56,20 @@ export function pickStartPosition({ start, target }: Question, rng: Rng): Positi
 }
 
 /** Asks a card, in a randomly drawn octave and position. */
-export function generateExerciseQuestion({ id, card, rng, previous }: CardQuestionOptions): ExerciseQuestion {
+export function generateExerciseQuestion({
+  id,
+  card,
+  rng,
+  registers = ALL_REGISTERS,
+  previous,
+}: CardQuestionOptions): ExerciseQuestion {
   const { exercise } = card
-  const all = questionsForCard(card)
+  let all = questionsForCard(card)
+  if (exercise === 'ear') {
+    // Drawing among all the notes would favour some registers, and not the same ones for each interval.
+    const register = pick(registers, rng)
+    all = all.filter((question) => registerOf(lowerMidi(question)) === register)
+  }
   const others = previous ? all.filter((question) => !isSameQuestion(previous, question)) : all
   const question = pick(others.length > 0 ? others : all, rng)
   return exercise === 'fretboard'

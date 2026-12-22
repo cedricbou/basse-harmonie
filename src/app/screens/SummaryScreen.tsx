@@ -5,8 +5,8 @@ import { Button } from '../../components/Button'
 import { getInterval, INTERVALS } from '../../core/interval'
 import type { Notation } from '../../core/note'
 import { getExercise } from '../../exercises'
-import { sessionProgress, type SessionResult, type SessionState } from '../../session'
-import { answerLabel, capitalize, plural, recap } from '../wording'
+import { countsForReview, sessionProgress, type SessionResult, type SessionState } from '../../session'
+import { answerLabel, capitalize, plural, recap, sessionTitle } from '../wording'
 
 function weakIntervals(results: readonly SessionResult[]) {
   return INTERVALS.map(({ id }) => {
@@ -21,12 +21,14 @@ export interface SummaryScreenProps {
   session: SessionState
   notation: Notation
   onRedo: () => void
-  onHome: () => void
+  /** Back to where the session was started from. */
+  onBack: () => void
 }
 
-export function SummaryScreen({ session, notation, onRedo, onHome }: SummaryScreenProps) {
+export function SummaryScreen({ session, notation, onRedo, onBack }: SummaryScreenProps) {
   const { config, results, score } = session
-  const { progressed, toReview } = sessionProgress(results)
+  const reviewed = countsForReview(config)
+  const { progressed, toReview } = reviewed ? sessionProgress(results) : { progressed: 0, toReview: [] }
   const weak = weakIntervals(results)
   const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
@@ -38,15 +40,17 @@ export function SummaryScreen({ session, notation, onRedo, onHome }: SummaryScre
     <main className="mx-auto grid max-w-2xl gap-8 px-4 py-8">
       <header>
         <h1 ref={headingRef} tabIndex={-1} className="text-xl font-bold outline-none!">
-          {config.mode === 'daily' ? 'Session du jour terminée' : `${getExercise(config.exercise).title} : bilan`}
+          {config.mode === 'daily' ? 'Session du jour terminée' : `${sessionTitle(config)} : bilan`}
         </h1>
         <p className="mt-2 text-5xl font-bold tabular-nums" data-testid="score">
           {score} <span className="text-2xl text-muted">sur {results.length}</span>
         </p>
         <p className="mt-2" data-testid="progress">
-          {progressed === 0
-            ? 'Aucune carte n’a progressé cette fois'
-            : `${plural(progressed, 'carte a', 'cartes ont')} progressé`}
+          {!reviewed
+            ? 'Avec deux choix seulement, c’est plus facile : ces réponses ne changent pas tes cartes'
+            : progressed === 0
+              ? 'Aucune carte n’a progressé cette fois'
+              : `${plural(progressed, 'carte a', 'cartes ont')} progressé`}
           {toReview.length > 0 && `, ${plural(toReview.length, 'carte')} à revoir`}.
         </p>
         {weak.length === 0 && <p className="mt-2 font-semibold text-ok">Aucune erreur, bravo.</p>}
@@ -54,7 +58,7 @@ export function SummaryScreen({ session, notation, onRedo, onHome }: SummaryScre
 
       <div className="flex flex-wrap gap-3">
         <Button onClick={onRedo}>{config.mode === 'daily' ? 'Refaire une session' : 'Recommencer'}</Button>
-        <Button variant="secondary" onClick={onHome}>Retour à l’accueil</Button>
+        <Button variant="secondary" onClick={onBack}>{config.mode === 'free' && config.focus ? 'Retour à l’écoute' : 'Retour à l’accueil'}</Button>
       </div>
 
       {weak.length > 0 && (

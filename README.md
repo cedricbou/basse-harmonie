@@ -7,8 +7,10 @@ téléphone ou ordinateur et marche hors ligne après la première visite. Tout 
 
 - **Session du jour** : 15 questions choisies par révision espacée, avec bilan et série de jours.
 - **Entraînement libre** : orthographe mentale, lecture en clé de fa, GPS manche, à l’oreille.
+- **Leçons** : reconnaître les intervalles à l'oreille, par étapes (découvrir, comparer, quiz), niveau par niveau et dans chaque sens.
 - **Progrès** : cartes acquises et temps de réponse par exercice, taux d'erreur par intervalle et par sens, dernières sessions.
-- **Réglages** : niveau, sens, notation, son et volume.
+- **Écoute** (dans Progrès) : ce que tu reconnais le mieux à l'oreille, par registre et par intervalle, tes confusions, et de quoi les cibler.
+- **Réglages** : niveau, sens, notation, son, volume et notes graves à l'oreille.
 
 ## Installation
 
@@ -35,7 +37,8 @@ npm run dev
 - `src/exercises/` : chapitres, tirage et correction des exercices
 - `src/review/` : révision espacée, fonctions pures (cartes, boîtes, choix des questions)
 - `src/session/` : déroulement d'une session (reducer pur)
-- `src/stats/` : statistiques, temps de réponse, série et réglages dans `localStorage`
+- `src/lessons/` : définition des leçons, quiz, progression et repères, sans React
+- `src/stats/` : statistiques, réponses à l'oreille, série et réglages dans `localStorage`
 - `src/audio/` : synthé basse Web Audio
 - `src/components/` : portée, manche, sélecteurs. Démo : `npm run dev` puis `#gallery`
 - `src/pwa/` : service worker, mise à jour et installation
@@ -49,6 +52,7 @@ Moteur (`src/core/`) :
 - `interval.ts` : les 13 intervalles, transposition et identification selon l'orthographe
 - `fretboard.ts` : manche, cases 0 à 12. Corde 1 = Sol (G) aiguë, corde 5 = Si (B) grave
 - `levels.ts` : niveaux N1 à N3 et sens
+- `register.ts` : registres grave, médium et aigu
 - `generator.ts` : toutes les questions jouables d’un intervalle et d’un sens
 
 ## Révision espacée
@@ -74,6 +78,25 @@ départ, et 4A et 5d n’en font qu’une. L’octave et la position sont retir�
 - `simulation.test.ts` joue 60 jours avec 85 % de bonnes réponses. En moyenne sur le second mois :
   12 cartes dues, 1 nouvelle et 2 connues par jour ; environ 24 cartes en attente au jour 60.
 
+## Écoute et registres
+
+- Le registre dépend de la note la plus grave de l'intervalle : grave de Si0 à Sol♯1 (MIDI 23 à 32),
+  médium de La1 à Mi2 (33 à 40), aigu à partir de Fa2. À l'oreille, il est tiré au sort à parts égales,
+  indépendamment de l'intervalle et du sens. Sans les notes graves (Réglages), il en reste deux.
+- Les 1000 dernières réponses à l'oreille sont gardées, avec leur origine. Seules la session du jour et
+  l'entraînement libre comparent les registres : leçons et pratique ciblée ne sont pas tirées à parts égales.
+- Un registre n'est dit plus difficile qu'avec 30 réponses dans chacun, au moins 10 points d'écart et
+  p < 0,002, au test de deux proportions comme à celui de Cochran-Mantel-Haenszel, par intervalle. Ce
+  seuil sévère tient compte des trois comparaisons, refaites chaque jour (`earSimulation.test.ts`).
+- Quiz et paires ciblées ont moins de choix : ils sont comptés à part et ne changent ni les cartes, ni les
+  taux d'erreur, ni la série. La pratique d'un seul registre, elle, compte pour les cartes.
+
+## Ajouter une leçon
+
+Les leçons sont des données : `LESSONS` (`src/lessons/lessons.ts`). Une étape a des intervalles, des
+registres et un identifiant à ne jamais changer, car il sert à la sauvegarde. Un autre genre de leçon
+ajoute sa forme au type `Lesson` et ses écrans. Une étape est réussie à partir de 8 sur 10.
+
 ## Ajouter un exercice
 
 1. Ajouter son identifiant à `ExerciseId` et ses types de question et de réponse (`exercises/types.ts`).
@@ -86,8 +109,9 @@ départ, et 4A et 5d n’en font qu’une. L’octave et la position sont retir�
 - Une session du jour interrompue, ou perdue en rechargeant la page, ne compte pas. Les réponses
   déjà données restent dans les statistiques.
 - Niveau et sens s'appliquent à la session suivante ; notation et son, immédiatement.
-- Données : `basse-harmonie:settings`, `basse-harmonie:stats` (format V1, plus `times`) et
-  `basse-harmonie:cards` (`[boîte, jour]` par carte). Les données de la V1 sont conservées.
+- Données : `basse-harmonie:settings`, `basse-harmonie:stats` (format V1, plus `times`),
+  `basse-harmonie:cards` (`[boîte, jour]` par carte), `basse-harmonie:ear` (réponses à l'oreille) et
+  `basse-harmonie:lessons` (meilleur score par étape et par sens). Les données de la V1 sont conservées.
 - Si le navigateur bloque le son, une question à l’oreille le dit et attend d’avoir été entendue.
   Dans une session du jour, on peut aussi continuer sans ces questions.
 - Sans `localStorage`, l'application fonctionne et prévient que rien n'est conservé.

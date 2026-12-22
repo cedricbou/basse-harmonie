@@ -10,6 +10,8 @@ export const STATS_KEY = 'basse-harmonie:stats'
 export const STATS_VERSION = 1
 /** Older daily sessions are dropped; the streak does not depend on them. */
 export const HISTORY_LIMIT = 60
+/** Below this, a percentage would say more about luck than about the player. */
+export const MIN_ATTEMPTS = 5
 /** Response times kept per exercise: enough for a median that follows progress. */
 export const TIMES_LIMIT = 30
 /** Below this, a median would say more about luck than about the player. */
@@ -204,8 +206,13 @@ export function tally(stats: Stats, filter: TallyFilter = {}): Tally {
 
 /** Median of the latest response times in ms, or null when there are too few. */
 export function medianTime(stats: Stats, exercise: ExerciseId): number | null {
-  const times = [...(stats.times[exercise] ?? [])].sort((a, b) => a - b)
-  if (times.length < MIN_TIMES) return null
+  return medianOf(stats.times[exercise] ?? [])
+}
+
+/** Median of times in ms, or null below MIN_TIMES. */
+export function medianOf(values: readonly number[]): number | null {
+  if (values.length < MIN_TIMES) return null
+  const times = [...values].sort((a, b) => a - b)
   const middle = times.length / 2
   return (times[Math.floor(middle)]! + times[Math.ceil(middle) - 1]!) / 2
 }

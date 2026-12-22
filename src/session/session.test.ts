@@ -2,11 +2,15 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import { describe, expect, it, test } from 'vitest'
 import { noteToPositions } from '../core/fretboard'
+import { lowerMidi, registerOf, UPPER_REGISTERS } from '../core/register'
 import { earInterval, isSameQuestion, type Answer, type ExerciseQuestion } from '../exercises'
 import { cardKey, cardOf, type Cards } from '../review'
 import {
+  countsForReview,
   createSession,
   currentResult,
+  earChoicesOf,
+  earSource,
   isComplete,
   sessionProgress,
   sessionReducer,
@@ -195,4 +199,53 @@ test('progress counts each card once, as it ends', () => {
   expect(sessionProgress([miss!])).toEqual({ progressed: 0, toReview: [miss] })
   expect(sessionProgress([miss!, recovered])).toEqual({ progressed: 1, toReview: [] })
   expect(sessionProgress([right!, miss!])).toEqual({ progressed: 0, toReview: [miss] })
+})
+
+describe('focused practice and quizzes', () => {
+  const REGISTER: SessionConfig = { ...FREE, exercise: 'ear', level: 'N2', focus: { kind: 'register', register: 'low' } }
+  const PAIR: SessionConfig = { ...FREE, exercise: 'ear', direction: 'mixed', focus: { kind: 'pair', pair: ['7M', '7m'] } }
+  const QUIZ: SessionConfig = {
+    mode: 'lesson',
+    lessonId: 'ear-intervals',
+    stepId: 'n1-3',
+    level: 'N1',
+    direction: 'desc',
+    intervals: ['3m', '3M'],
+    registers: ['mid'],
+  }
+  const registers = (asked: readonly ExerciseQuestion[]) => new Set(asked.map((q) => registerOf(lowerMidi(q.question))))
+
+  it('register: one register, every interval of the level', () => {
+    const { asked } = play(REGISTER, 1, 200)
+    expect(registers(asked)).toEqual(new Set(['low']))
+    expect(new Set(asked.map((q) => q.question.interval)).size).toBe(7)
+    expect(earChoicesOf(REGISTER)).toHaveLength(7)
+    expect([earSource(REGISTER), countsForReview(REGISTER)]).toEqual(['register', true])
+  })
+
+  it('pair: the two intervals only, evenly and not alternately', () => {
+    const { asked } = play({ ...PAIR, registers: UPPER_REGISTERS }, 1, 1000)
+    const minor = asked.filter((q) => q.question.interval === '7m').length
+    expect(Math.abs(minor - 500)).toBeLessThan(60)
+    const repeats = asked.filter((q, i) => q.question.interval === asked[i - 1]?.question.interval).length
+    expect(Math.abs(repeats - 500)).toBeLessThan(60)
+    expect(registers(asked)).toEqual(new Set(['mid', 'high']))
+    expect(earChoicesOf(PAIR)).toEqual(['7m', '7M'])
+    expect([earSource(PAIR), countsForReview(PAIR)]).toEqual(['pair', false])
+  })
+
+  it('quiz: 10 questions in the step', () => {
+    const { state, asked } = play(QUIZ, 1, 100)
+    expect(asked).toHaveLength(10)
+    expect(isComplete(state)).toBe(true)
+    expect(registers(asked)).toEqual(new Set(['mid']))
+    expect(asked.every(({ exercise, question: q }) => exercise === 'ear' && q.direction === 'desc')).toBe(true)
+    expect(earChoicesOf(QUIZ)).toEqual(['3m', '3M'])
+    expect([earSource(QUIZ), countsForReview(QUIZ)]).toEqual(['lesson', false])
+  })
+
+  it('the rest counts for review', () => {
+    expect([DAILY, EAR].map(earSource)).toEqual(['daily', 'free'])
+    expect([DAILY, EAR].every(countsForReview)).toBe(true)
+  })
 })

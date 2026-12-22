@@ -26,6 +26,11 @@ export function localDay(date: Date): number {
   return dayNumber(localDateKey(date))!
 }
 
+/** Inverse of `localDay`: back to YYYY-MM-DD. */
+export function dayToKey(day: number): string {
+  return new Date(day * 86_400_000).toISOString().slice(0, 10)
+}
+
 export function isDateKey(value: unknown): value is string {
   return typeof value === 'string' && dayNumber(value) !== null
 }

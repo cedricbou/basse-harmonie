@@ -1,8 +1,11 @@
 // SPDX-FileCopyrightText: 2026 cedricbou
 // SPDX-License-Identifier: LGPL-3.0-or-later
+import type { Direction, IntervalId } from '../core/interval'
 import type { DirectionSetting, LevelId } from '../core/levels'
+import { ALL_REGISTERS, type RegisterId } from '../core/register'
 import {
   checkAnswer,
+  earChoices,
   generateExerciseQuestion,
   type Answer,
   type Card,
@@ -10,7 +13,9 @@ import {
   type ExerciseId,
   type ExerciseQuestion,
 } from '../exercises'
-import { cardKey, cardOf, isFast, pickFree, planDaily, review, type Cards, type CardState } from '../review'
+import { planQuiz } from '../lessons/quiz'
+import { cardKey, cardOf, isFast, pickFree, pickPair, planDaily, review, type Cards, type CardState } from '../review'
+import type { EarSource } from '../stats/earLog'
 import { createRng } from './random'
 
 /** Beyond this, the player was away: the response time means nothing. */
@@ -19,12 +24,53 @@ export const MAX_ELAPSED_MS = 60_000
 interface BaseConfig {
   readonly level: LevelId
   readonly direction: DirectionSetting
+  /** Where the questions by ear are drawn. Default: all of them. */
+  readonly registers?: readonly RegisterId[]
+}
+
+/** Free practice by ear aimed at a weakness: a register, or two intervals mistaken for each other. */
+export type Focus =
+  | { readonly kind: 'register'; readonly register: RegisterId }
+  | { readonly kind: 'pair'; readonly pair: readonly [IntervalId, IntervalId] }
+
+export interface QuizConfig extends BaseConfig {
+  readonly mode: 'lesson'
+  readonly direction: Direction
+  readonly lessonId: string
+  readonly stepId: string
+  readonly intervals: readonly IntervalId[]
 }
 
 export type SessionConfig =
   /** `ear`: whether to include the ear exercise, which needs the sound. */
   | (BaseConfig & { readonly mode: 'daily'; readonly ear: boolean })
-  | (BaseConfig & { readonly mode: 'free'; readonly exercise: ExerciseId })
+  | (BaseConfig & { readonly mode: 'free'; readonly exercise: ExerciseId; readonly focus?: Focus })
+  | QuizConfig
+
+/** Where an answer by ear comes from. */
+export function earSource(config: SessionConfig): EarSource {
+  return config.mode === 'free' ? (config.focus?.kind ?? 'free') : config.mode
+}
+
+/** Whether answers move cards and error rates: not when the choices are cut down, which is easier. */
+export function countsForReview(config: SessionConfig): boolean {
+  return !['pair', 'lesson'].includes(earSource(config))
+}
+
+/** Choices offered by ear, smallest first. */
+export function earChoicesOf(config: SessionConfig): readonly IntervalId[] {
+  if (config.mode === 'lesson') return config.intervals
+  if (config.mode === 'free' && config.focus?.kind === 'pair') {
+    const { pair } = config.focus
+    return earChoices('N3').filter((id) => pair.includes(id))
+  }
+  return earChoices(config.level)
+}
+
+function registersOf(config: SessionConfig): readonly RegisterId[] {
+  if (config.mode === 'free' && config.focus?.kind === 'register') return [config.focus.register]
+  return config.registers ?? ALL_REGISTERS
+}
 
 export interface SessionResult {
   readonly question: ExerciseQuestion
@@ -32,7 +78,7 @@ export interface SessionResult {
   readonly check: CheckResult
   /** Null when unknown: page hidden meanwhile, or far too long. */
   readonly elapsedMs: number | null
-  /** State of the card before (undefined if new) and after the answer. */
+  /** State of the card before (undefined if new) and after the answer. To be ignored unless `countsForReview`. */
   readonly before: CardState | undefined
   readonly after: CardState
 }
@@ -91,9 +137,11 @@ function ask(
   // One independent stream per question; stream 0 makes the plan.
   const rng = createRng(seed + Math.imul(index + 1, 0x9e3779b1))
   const card =
-    config.mode === 'free'
-      ? pickFree({ ...config, cards, today, recent: previous.map(cardOf) }, rng)
-      : plan![index]!
+    config.mode !== 'free'
+      ? plan![index]!
+      : config.focus?.kind === 'pair'
+        ? pickPair(config.focus.pair, config.direction, rng)
+        : pickFree({ ...config, cards, today, recent: previous.map(cardOf) }, rng)
   const isEar = card.exercise === 'ear'
   return {
     index,
@@ -102,6 +150,7 @@ function ask(
       id: `q${index + 1}`,
       card,
       rng,
+      registers: registersOf(config),
       previous: previous.at(-1)?.question,
     }),
     answerable: !isEar,
@@ -114,7 +163,13 @@ export function createSession(
   config: SessionConfig,
   { seed, now, cards, today }: { readonly seed: number; readonly now: number } & ReviewContext,
 ): SessionState {
-  const plan = config.mode === 'daily' ? planDaily({ ...config, cards, today }, createRng(seed)) : null
+  const rng = createRng(seed)
+  const plan =
+    config.mode === 'daily'
+      ? planDaily({ ...config, cards, today }, rng)
+      : config.mode === 'lesson'
+        ? planQuiz(config.intervals, config.direction, rng)
+        : null
   return {
     config,
     seed,
@@ -183,7 +238,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
   }
 }
 
-/** True when every question was answered: only then does a daily session count. */
+/** True when every question was answered: only then does a daily session or a quiz count. */
 export function isComplete(state: SessionState): boolean {
   return state.status === 'finished' && state.results.length > 0 && state.results.length === state.total
 }

@@ -37,6 +37,22 @@ export function DirectionField({ settings, onChange }: SettingsFieldsProps) {
   )
 }
 
+export function LowNotesField({ settings, onChange }: SettingsFieldsProps) {
+  return (
+    <div>
+      <SegmentedControl<'on' | 'off'>
+        label="Notes graves à l’oreille"
+        options={[{ value: 'on', label: 'Activées' }, { value: 'off', label: 'Coupées' }]}
+        value={settings.lowNotes ? 'on' : 'off'}
+        onChange={(value) => onChange({ lowNotes: value === 'on' })}
+      />
+      <p className="mt-2 text-sm text-muted">
+        Jusqu’au Si grave. Un haut-parleur de téléphone les rend mal : préfère un casque ou un ampli, ou coupe-les.
+      </p>
+    </div>
+  )
+}
+
 const TEST_START = parseNote('C2')!
 const TEST_TARGET = parseNote('G2')!
 

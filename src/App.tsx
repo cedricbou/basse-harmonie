@@ -4,37 +4,65 @@ import { useEffect, useRef, useState } from 'react'
 import { Dialog } from './app/Dialog'
 import { screenFromHash, writeHash, type Screen } from './app/screen'
 import { HomeScreen } from './app/screens/HomeScreen'
+import { LessonsScreen } from './app/screens/LessonsScreen'
+import { ListeningScreen } from './app/screens/ListeningScreen'
 import { ProgressScreen } from './app/screens/ProgressScreen'
 import { SessionScreen } from './app/screens/SessionScreen'
+import { QuizResultScreen } from './app/screens/QuizResultScreen'
 import { SettingsScreen } from './app/screens/SettingsScreen'
+import { StepScreen, type StepPhase } from './app/screens/StepScreen'
 import { SummaryScreen } from './app/screens/SummaryScreen'
 import { createBassSynth } from './audio'
 import { Button } from './components/Button'
-import type { Answer, ExerciseId } from './exercises'
+import { ALL_REGISTERS, lowerMidi } from './core/register'
+import { earInterval, type Answer, type ExerciseId } from './exercises'
+import type { IntervalId } from './core/interval'
+import {
+  loadLessons,
+  nextStep,
+  recordQuiz,
+  resetLessons,
+  saveLessons,
+  stepKey,
+  type Lesson,
+  type LessonProgress,
+  type LessonStep,
+} from './lessons'
 import { cardKey, cardOf, loadCards, resetCards, saveCards, type Cards } from './review'
 import { useUpdate } from './pwa/update'
 import {
+  countsForReview,
   createSession,
   currentResult,
+  earSource,
   isComplete,
   randomSeed,
   sessionReducer,
+  type Focus,
+  type QuizConfig,
   type SessionAction,
   type SessionConfig,
+  type SessionResult,
   type SessionState,
 } from './session'
 import {
+  addEarAnswer,
   browserStorage,
   canHear,
   DEFAULT_SETTINGS,
+  earRegisters,
+  loadEarLog,
   loadSettings,
   loadStats,
   localDay,
   recordAnswer,
   recordDailySession,
+  resetEarLog,
   resetStats,
+  saveEarLog,
   saveSettings,
   saveStats,
+  type EarLog,
   type Settings,
   type Stats,
 } from './stats'
@@ -50,9 +78,28 @@ const DOUBLE_TAP = 300
 
 const TABS: readonly { screen: Screen; label: string }[] = [
   { screen: 'accueil', label: 'Accueil' },
+  { screen: 'lecons', label: 'Leçons' },
   { screen: 'progres', label: 'Progrès' },
   { screen: 'reglages', label: 'Réglages' },
 ]
+
+/** The tab a screen belongs to. */
+const tabOf = (screen: Screen): Screen => (screen === 'lecon' ? 'lecons' : screen === 'ecoute' ? 'progres' : screen)
+
+type Mode =
+  | { readonly mode: 'daily' }
+  | { readonly mode: 'free'; readonly exercise: ExerciseId; readonly focus?: Focus }
+  | QuizConfig
+
+/** The lesson step on screen, and where to open it. */
+interface OpenStep {
+  /** Changes each time, to start afresh. */
+  readonly id: number
+  readonly lesson: Lesson
+  readonly step: LessonStep
+  readonly phase?: StepPhase
+  readonly pair?: readonly [IntervalId, IntervalId]
+}
 
 /** State whose latest value is readable at once, so that handlers can act on it exactly once. */
 function useLatest<T>(initial: () => T) {
@@ -69,11 +116,14 @@ export default function App() {
   const settings = useLatest<Settings>(() => loadSettings(storage))
   const stats = useLatest<Stats>(() => loadStats(storage))
   const cards = useLatest<Cards>(() => loadCards(storage))
+  const earLog = useLatest<EarLog>(() => loadEarLog(storage))
+  const lessons = useLatest<LessonProgress>(() => loadLessons(storage))
   const session = useLatest<SessionState | null>(() => null)
+  const opened = useLatest<OpenStep | null>(() => null)
   const screen = useLatest<Screen>(() => {
-    // A session does not survive a reload.
+    // A session does not survive a reload, nor does a lesson step.
     const wanted = screenFromHash(window.location.hash)
-    return wanted === 'seance' ? 'accueil' : wanted
+    return wanted === 'seance' ? 'accueil' : wanted === 'lecon' ? 'lecons' : wanted
   })
   const [canSave, setCanSave] = useState(storage !== null)
   /** Where to go once the player confirms leaving the daily session. */
@@ -115,6 +165,7 @@ export default function App() {
       const wanted = screenFromHash(window.location.hash)
       if (wanted === screen.ref.current) return
       if (wanted === 'seance') return go('accueil')
+      if (wanted === 'lecon' && !opened.ref.current) return go('lecons')
       leave(wanted)
       // Not left yet: the URL must keep matching the screen.
       writeHash(screen.ref.current)
@@ -128,6 +179,8 @@ export default function App() {
     const onStorage = () => {
       stats.set(loadStats(storage))
       cards.set(loadCards(storage))
+      earLog.set(loadEarLog(storage))
+      lessons.set(loadLessons(storage))
       settings.set(loadSettings(storage))
     }
     window.addEventListener('storage', onStorage)
@@ -159,9 +212,32 @@ export default function App() {
     setCanSave(saved.every(Boolean))
   }
 
+  function saveLessonProgress(next: LessonProgress) {
+    lessons.set(next)
+    setCanSave(saveLessons(storage, next))
+  }
+
+  function logEarAnswer({ config }: SessionState, { question: { question }, answer, elapsedMs }: SessionResult) {
+    if (answer.exercise !== 'ear') return true
+    const next = addEarAnswer(earLog.ref.current, {
+      day: localDay(new Date()),
+      asked: earInterval(question.interval),
+      chosen: earInterval(answer.interval),
+      direction: question.direction,
+      lower: lowerMidi(question),
+      ms: elapsedMs,
+      source: earSource(config),
+      lowNotes: (config.registers ?? ALL_REGISTERS).includes('low'),
+    })
+    earLog.set(next)
+    return saveEarLog(storage, next)
+  }
+
   function reset() {
     stats.set(resetStats(storage))
     cards.set(resetCards(storage))
+    earLog.set(resetEarLog(storage))
+    lessons.set(resetLessons(storage))
   }
 
   // --- Session. Side effects belong to these handlers, never to React effects.
@@ -179,19 +255,36 @@ export default function App() {
   const interrupt = () => void dispatch({ type: 'interrupt' })
   const reviewContext = () => ({ cards: cards.ref.current, today: localDay(new Date()) })
 
-  function start(mode: { mode: 'daily' } | { mode: 'free'; exercise: ExerciseId }) {
+  function start(mode: Mode) {
     synth.unlock()
     const { level, direction } = settings.ref.current
-    const base = { level, direction }
+    const base = { level, direction, registers: earRegisters(settings.ref.current) }
     const config: SessionConfig =
-      mode.mode === 'daily'
-        ? { ...base, mode: 'daily', ear: canHear(settings.ref.current) }
-        : { ...base, mode: 'free', exercise: mode.exercise }
+      mode.mode === 'lesson'
+        ? mode
+        : mode.mode === 'daily'
+          ? { ...base, mode: 'daily', ear: canHear(settings.ref.current) }
+          : { ...base, mode: 'free', exercise: mode.exercise, focus: mode.focus }
     const now = performance.now()
     session.set(createSession(config, { seed: randomSeed(), now, ...reviewContext() }))
     changedAt.current = now
     go('seance')
     listen()
+  }
+
+  function openStep(lesson: Lesson, step: LessonStep, where: Pick<OpenStep, 'phase' | 'pair'> = {}) {
+    synth.unlock()
+    opened.set({ id: performance.now(), lesson, step, ...where })
+    go('lecon')
+  }
+
+  function startQuiz({ lesson, step }: OpenStep) {
+    const { direction } = lessons.ref.current
+    const { level } = lesson.parts.find(({ steps }) => steps.includes(step))!
+    const { intervals, registers } = step
+    // Leaving the quiz comes back to where it was started.
+    opened.set({ id: performance.now(), lesson, step, phase: 'quiz' })
+    start({ mode: 'lesson', lessonId: lesson.id, stepId: step.id, level, direction, intervals, registers })
   }
 
   function playCurrent() {
@@ -224,6 +317,7 @@ export default function App() {
   function turnSoundOn() {
     const { volume } = settings.ref.current
     changeSettings({ sound: true, volume: volume || DEFAULT_SETTINGS.volume })
+    synth.unlock()
     listen()
   }
 
@@ -237,10 +331,14 @@ export default function App() {
     if (!listening.current.playing) playCurrent()
     const result = currentResult(after)!
     const { question, check, elapsedMs } = result
-    save(recordAnswer(stats.ref.current, question, check.correct, elapsedMs), {
-      ...cards.ref.current,
-      [cardKey(cardOf(question))]: result.after,
-    })
+    const logged = logEarAnswer(after, result)
+    if (countsForReview(after.config)) {
+      save(recordAnswer(stats.ref.current, question, check.correct, elapsedMs), {
+        ...cards.ref.current,
+        [cardKey(cardOf(question))]: result.after,
+      })
+    }
+    if (!logged) setCanSave(false)
   }
 
   function advance(type: 'next' | 'skipEar') {
@@ -251,11 +349,20 @@ export default function App() {
     changedAt.current = now
     synth.stop()
     listen()
-    if (after.config.mode === 'daily' && isComplete(after)) {
-      save(
-        recordDailySession(stats.ref.current, { score: after.score, total: after.results.length }, new Date()),
-      )
+    if (!isComplete(after)) return
+    const { config, score, results } = after
+    if (config.mode === 'daily') {
+      save(recordDailySession(stats.ref.current, { score, total: results.length }, new Date()))
+    } else if (config.mode === 'lesson') {
+      const key = stepKey(config.lessonId, config.stepId, config.direction)
+      saveLessonProgress(recordQuiz(lessons.ref.current, key, score))
     }
+  }
+
+  /** Where a session was started from. */
+  function origin(config: SessionConfig): Screen {
+    if (config.mode === 'lesson') return 'lecon'
+    return config.mode === 'free' && config.focus ? 'ecoute' : 'accueil'
   }
 
   function quit() {
@@ -264,7 +371,7 @@ export default function App() {
       synth.stop()
       dispatch({ type: 'finish' })
     } else {
-      leave('accueil')
+      leave(current ? origin(current.config) : 'accueil')
     }
   }
 
@@ -275,13 +382,28 @@ export default function App() {
 
   const current = session.value
   if (screen.value === 'seance' && current) {
+    const step = opened.value
+    if (current.status === 'finished' && current.config.mode === 'lesson' && step) {
+      const { lesson } = step
+      return (
+        <QuizResultScreen
+          session={current}
+          step={step.step}
+          next={nextStep(lesson, lessons.value, step.step.id)}
+          onCompare={(pair) => openStep(lesson, step.step, { phase: 'compare', pair })}
+          onRedo={() => startQuiz(step)}
+          onNext={(next) => openStep(lesson, next)}
+          onLessons={() => go('lecons')}
+        />
+      )
+    }
     if (current.status === 'finished') {
       return (
         <SummaryScreen
           session={current}
           notation={notation}
           onRedo={() => start(current.config)}
-          onHome={() => go('accueil')}
+          onBack={() => go(origin(current.config))}
         />
       )
     }
@@ -301,6 +423,7 @@ export default function App() {
             heard: current.answerable,
             blocked,
             onListen: listen,
+            onPlay: synth.playInterval,
             onTurnSoundOn: turnSoundOn,
             onSkip: current.config.mode === 'daily' ? () => advance('skipEar') : undefined,
           }}
@@ -331,7 +454,7 @@ export default function App() {
             <button
               key={tab.screen}
               type="button"
-              aria-current={tab.screen === screen.value ? 'page' : undefined}
+              aria-current={tab.screen === tabOf(screen.value) ? 'page' : undefined}
               onClick={() => go(tab.screen)}
               className="min-h-11 px-3 font-medium text-muted underline-offset-8 hover:text-ink aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:decoration-accent aria-[current=page]:decoration-3"
             >
@@ -352,7 +475,39 @@ export default function App() {
             stats={stats.value}
             cards={cards.value}
             settings={settings.value}
+            earAnswers={earLog.value.length}
+            hasLessons={Object.keys(lessons.value.best).length > 0}
+            onListening={() => go('ecoute')}
             onReset={reset}
+          />
+        ) : screen.value === 'ecoute' ? (
+          <ListeningScreen
+            log={earLog.value}
+            lowNotes={settings.value.lowNotes}
+            notation={notation}
+            onFocus={(focus) => start({ mode: 'free', exercise: 'ear', focus })}
+            onBack={() => go('progres')}
+          />
+        ) : screen.value === 'lecon' && opened.value ? (
+          <StepScreen
+            key={opened.value.id}
+            step={opened.value.step}
+            direction={lessons.value.direction}
+            best={lessons.value.best[stepKey(opened.value.lesson.id, opened.value.step.id, lessons.value.direction)]}
+            initialPhase={opened.value.phase}
+            initialPair={opened.value.pair}
+            notation={notation}
+            canHear={canHear(settings.value)}
+            synth={synth}
+            onTurnSoundOn={turnSoundOn}
+            onStartQuiz={() => startQuiz(opened.value!)}
+            onBack={() => go('lecons')}
+          />
+        ) : screen.value === 'lecons' ? (
+          <LessonsScreen
+            progress={lessons.value}
+            onChangeDirection={(direction) => saveLessonProgress({ ...lessons.ref.current, direction })}
+            onOpen={(lesson, step) => openStep(lesson, step)}
           />
         ) : screen.value === 'reglages' ? (
           <SettingsScreen settings={settings.value} onChange={changeSettings} synth={synth} />
@@ -362,6 +517,8 @@ export default function App() {
             cards={cards.value}
             settings={settings.value}
             onChange={changeSettings}
+            lessons={lessons.value}
+            onLessons={() => go('lecons')}
             onStartDaily={() => start({ mode: 'daily' })}
             onStartFree={(exercise) => start({ mode: 'free', exercise })}
           />

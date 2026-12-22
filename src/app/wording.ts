@@ -4,9 +4,11 @@ import { positionToMidi, spellingsForPosition } from '../core/fretboard'
 import type { Question } from '../core/generator'
 import { getInterval, type Direction, type IntervalId } from '../core/interval'
 import { diatonicIndex, formatNote, fromDiatonicIndex, toMidi, type Notation, type Note } from '../core/note'
-import { earInterval, type ExerciseId } from '../exercises'
+import type { RegisterId } from '../core/register'
+import { earInterval, getExercise, type ExerciseId } from '../exercises'
+import { getLesson, stepsOf } from '../lessons'
 import { FAST_MS, isFast } from '../review'
-import type { SessionResult } from '../session'
+import type { Focus, SessionConfig, SessionResult } from '../session'
 
 /** Keeps French punctuation and numbers from starting a line alone. */
 export const noOrphans = (text: string) =>
@@ -28,6 +30,49 @@ const semitoneCount = (count: number) => plural(count, 'demi-ton', 'demi-tons')
 /** As offered by ear, where 4A and 5d cannot be told apart. */
 export function earLabel(interval: IntervalId): { label: string; name: string } {
   return earInterval(interval) === '4A' ? { label: '4A / 5d', name: 'triton' } : getInterval(interval)
+}
+
+const isTritone = (interval: IntervalId) => earInterval(interval) === '4A'
+
+/** "tierce mineure ascendante", "triton descendant" */
+export const directedEarName = (interval: IntervalId, direction: Direction) =>
+  isTritone(interval)
+    ? `triton ${direction === 'asc' ? 'ascendant' : 'descendant'}`
+    : directedName(interval, direction)
+
+/** "la tierce mineure", "le triton", "l’octave juste" */
+export function theInterval(interval: IntervalId): string {
+  const { name } = earLabel(interval)
+  if (isTritone(interval)) return `le ${name}`
+  return name.startsWith('o') ? `l’${name}` : `la ${name}`
+}
+
+/** "a, b et c" */
+export const joinList = (items: readonly string[]) =>
+  items.length < 2 ? items.join() : `${items.slice(0, -1).join(', ')} et ${items.at(-1)}`
+
+const IN_REGISTER: Record<RegisterId, string> = { low: 'dans le grave', mid: 'dans le médium', high: 'dans l’aigu' }
+export const inRegister = (id: RegisterId) => IN_REGISTER[id]
+
+/** "dans le grave", "septième mineure et septième majeure" */
+export const focusLabel = (focus: Focus) =>
+  focus.kind === 'register' ? inRegister(focus.register) : joinList(focus.pair.map((id) => earLabel(id).name))
+
+/** Name of a session: "Session du jour", "À l’oreille, dans le grave"... */
+export function sessionTitle(config: SessionConfig): string {
+  switch (config.mode) {
+    case 'daily':
+      return 'Session du jour'
+    case 'free': {
+      const { title } = getExercise(config.exercise)
+      return config.focus ? `${title}, ${focusLabel(config.focus)}` : title
+    }
+    case 'lesson': {
+      const lesson = getLesson(config.lessonId)
+      const step = lesson && stepsOf(lesson).find(({ id }) => id === config.stepId)
+      return step ? `Quiz : ${step.title}` : 'Quiz'
+    }
+  }
 }
 
 /** "3,4 s" */
@@ -103,14 +148,12 @@ export function explain(result: SessionResult, notation: Notation): string {
   const letters = letterNames(start, target, notation)
 
   if (answer.exercise === 'ear') {
-    const isTritone = earInterval(interval) === '4A'
-    const heard = isTritone
-      ? `un triton ${direction === 'asc' ? 'ascendant' : 'descendant'}`
-      : `une ${directedName(interval, direction)}`
-    const spelling = isTritone ? `, écrit ici en ${name}` : ''
+    const tritone = isTritone(interval)
+    const heard = `${tritone ? 'un' : 'une'} ${directedEarName(interval, direction)}`
+    const spelling = tritone ? `, écrit ici en ${name}` : ''
     const solution = `De ${startName} à ${targetName}, c’est ${heard}${spelling} : ${semitoneCount(semitones)}.`
     if (check.correct) return solution
-    const given = `${earInterval(answer.interval) === '4A' ? 'Un' : 'Une'} ${earLabel(answer.interval).name}`
+    const given = `${isTritone(answer.interval) ? 'Un' : 'Une'} ${earLabel(answer.interval).name}`
     return `${solution} ${given} en compte ${getInterval(answer.interval).semitones}.`
   }
 

@@ -183,7 +183,8 @@ describe('V1 data', () => {
     const storage = memoryStorage({ [STATS_KEY]: V1_STATS, [SETTINGS_KEY]: V1_SETTINGS })
     const loaded = loadStats(storage)
     expect(loaded).toEqual({ ...JSON.parse(V1_STATS), times: {} })
-    expect({ ...loadSettings(storage), version: 1 }).toEqual(JSON.parse(V1_SETTINGS))
+    // The low notes are on unless turned off.
+    expect({ ...loadSettings(storage), version: 1 }).toEqual({ ...JSON.parse(V1_SETTINGS), lowNotes: true })
     const now = new Date(2026, 11, 22, 9)
     expect(currentStreak(loaded, now)).toBe(2)
 
@@ -216,6 +217,7 @@ describe('settings', () => {
       notation: 'anglo',
       sound: false,
       volume: 0,
+      lowNotes: false,
     }
     saveSettings(storage, settings)
     expect(loadSettings(storage)).toEqual(settings)

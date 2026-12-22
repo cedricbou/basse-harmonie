@@ -2,16 +2,15 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import { useState } from 'react'
 import { Button } from '../../components/Button'
+import { ArrowIcon } from '../../components/icons'
 import { getInterval, INTERVALS } from '../../core/interval'
 import { DIRECTION_LABELS, LEVEL_INTERVALS, LEVEL_LABELS } from '../../core/levels'
 import { EXERCISES, type ExerciseId } from '../../exercises'
 import { cardKey, cardPool, cardStatus, type Cards, type CardStatus } from '../../review'
-import { currentStreak, medianTime, tally, type Settings, type Stats, type Tally } from '../../stats'
+import { currentStreak, medianTime, MIN_ATTEMPTS, tally, type Settings, type Stats, type Tally } from '../../stats'
 import { Dialog } from '../Dialog'
 import { capitalize, fastTarget, formatDay, formatSeconds, plural } from '../wording'
 
-/** Below this, a percentage would say more about luck than about the player. */
-const MIN_ATTEMPTS = 5
 const SHOWN_SESSIONS = 10
 
 function ErrorRate({ label, value: { attempts, errors } }: { label: string; value: Tally }) {
@@ -73,10 +72,14 @@ export interface ProgressScreenProps {
   stats: Stats
   cards: Cards
   settings: Settings
+  /** Answers by ear, lessons included. */
+  earAnswers: number
+  hasLessons: boolean
+  onListening: () => void
   onReset: () => void
 }
 
-export function ProgressScreen({ stats, cards, settings, onReset }: ProgressScreenProps) {
+export function ProgressScreen({ stats, cards, settings, earAnswers, hasLessons, onListening, onReset }: ProgressScreenProps) {
   const { level, direction } = settings
   const [confirming, setConfirming] = useState(false)
   const rows = INTERVALS.map(({ id, name }) => ({ id, name, value: tally(stats, { interval: id }) }))
@@ -84,7 +87,8 @@ export function ProgressScreen({ stats, cards, settings, onReset }: ProgressScre
   const unseen = rows.filter(({ id, value }) => value.attempts === 0 && LEVEL_INTERVALS[level].includes(id))
   const streak = currentStreak(stats, new Date())
   const sessions = stats.history.slice(-SHOWN_SESSIONS).reverse()
-  const isEmpty = seen.length === 0 && sessions.length === 0 && Object.keys(cards).length === 0
+  const isEmpty =
+    seen.length === 0 && sessions.length === 0 && Object.keys(cards).length === 0 && earAnswers === 0 && !hasLessons
   const progress = EXERCISES.map(({ id, title }) => {
     const counts = { new: 0, learning: 0, acquired: 0 }
     for (const card of cardPool(level, direction, [id])) counts[cardStatus(cards[cardKey(card)])]++
@@ -98,6 +102,20 @@ export function ProgressScreen({ stats, cards, settings, onReset }: ProgressScre
         <p>Rien à montrer pour l’instant. Réponds à quelques questions et tes résultats apparaîtront ici.</p>
       ) : (
         <>
+          <button
+            type="button"
+            onClick={onListening}
+            className="flex w-full items-center gap-4 rounded-lg bg-surface p-4 text-left ring-1 ring-inset ring-line transition-colors hover:bg-accent-soft"
+          >
+            <span className="flex-1">
+              <span className="block text-lg font-semibold">Écoute</span>
+              <span className="block text-sm text-muted">
+                Ce que tu reconnais bien ou moins bien à l’oreille : registres, intervalles, confusions.
+              </span>
+            </span>
+            <ArrowIcon className="size-5 text-accent" />
+          </button>
+
           <section>
             <h2 className="text-lg font-bold">Tes cartes</h2>
             <p className="text-sm text-muted">
@@ -116,6 +134,7 @@ export function ProgressScreen({ stats, cards, settings, onReset }: ProgressScre
             <p className="text-sm text-muted">
               Plus la barre est courte, mieux c’est. Le pourcentage s’affiche à partir de {MIN_ATTEMPTS} réponses.
             </p>
+            {seen.length === 0 && <p className="mt-2 text-muted">Aucune réponse pour l’instant.</p>}
             <ul className="mt-4 grid gap-4" data-testid="intervals">
               {seen.map(({ id, name, value }) => (
                 <ErrorRate key={id} label={capitalize(name)} value={value} />
@@ -161,7 +180,10 @@ export function ProgressScreen({ stats, cards, settings, onReset }: ProgressScre
 
       {confirming && (
         <Dialog title="Effacer tes statistiques ?" onClose={() => setConfirming(false)}>
-          <p>Cartes, temps de réponse, taux d’erreur, sessions et série seront perdus. Tes réglages sont conservés.</p>
+          <p>
+            Cartes, temps de réponse, taux d’erreur, réponses à l’oreille, étapes de leçon réussies, sessions et série
+            seront perdus. Tes réglages sont conservés.
+          </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Button variant="secondary" onClick={() => setConfirming(false)}>Annuler</Button>
             <Button

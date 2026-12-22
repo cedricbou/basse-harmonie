@@ -3,6 +3,7 @@
 import type { BassSynth } from '../audio'
 import { Button } from '../components/Button'
 import { SegmentedControl } from '../components/SegmentedControl'
+import { DRONE_REGISTER_LABELS, DRONE_TIMBRE_LABELS, type DroneRegister, type DroneTimbreId } from '../core/degree'
 import { DIRECTION_LABELS, LEVEL_LABELS, type DirectionSetting, type LevelId } from '../core/levels'
 import { parseNote, type Notation } from '../core/note'
 import type { Settings } from '../stats'
@@ -51,6 +52,32 @@ export function LowNotesField({ settings, onChange }: SettingsFieldsProps) {
       </p>
     </div>
   )
+}
+
+export function DroneTimbreField({ settings, onChange }: SettingsFieldsProps) {
+  return (
+    <SegmentedControl<DroneTimbreId>
+      label="Son du bourdon"
+      options={options(DRONE_TIMBRE_LABELS)}
+      value={settings.droneTimbre}
+      onChange={(droneTimbre) => onChange({ droneTimbre })}
+    />
+  )
+}
+
+export function DroneRegisterField({ settings, onChange }: SettingsFieldsProps) {
+  return (
+    <SegmentedControl<DroneRegister>
+      label="Hauteur du bourdon"
+      options={options(DRONE_REGISTER_LABELS)}
+      value={settings.droneRegister}
+      onChange={(droneRegister) => onChange({ droneRegister })}
+    />
+  )
+}
+
+export function DroneVolumeField({ settings, onChange }: SettingsFieldsProps) {
+  return <VolumeField label="Volume du bourdon" value={settings.droneVolume} onChange={(droneVolume) => onChange({ droneVolume })} />
 }
 
 /** `min`: lowest value offered, 0 for silence. */

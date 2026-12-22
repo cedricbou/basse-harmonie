@@ -124,5 +124,6 @@ s'annuleraient à chaque battement. Le plus fort est presque au centre, pour que
 Au volume maximal, le bourdon et deux notes restent sous 0,7. Il est donc doux, 16 à 18 dB(A) sous une
 note au même réglage : pour l'entendre davantage, on baisse les notes. Mesures : `npm run audio`.
 
-**Provisoire** : `src/audio/drone.ts` contient trois timbres (`cello`, `pad`, `organ`), à départager à
-l'écoute par le propriétaire. Ensuite, n'en garder qu'un.
+Après écoute, le propriétaire a choisi **Violoncelle, en registre grave, par défaut**. Les deux autres sons,
+Pad doux et Orgue feutré, restent au choix dans les réglages, de force égale. Leurs identifiants
+enregistrés (`cello`, `pad`, `organ`) ne changent plus.

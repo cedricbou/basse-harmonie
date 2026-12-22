@@ -33,7 +33,7 @@ Tout est dans `localStorage`, sous sept clés indépendantes, chacune avec `vers
 
 | Clé | Contenu | Code |
 | --- | --- | --- |
-| `basse-harmonie:settings` | niveau, sens, notation, son, volume, notes graves, volume et hauteur du bourdon | `src/stats/settings.ts` |
+| `basse-harmonie:settings` | niveau, sens, notation, son, volume, notes graves, volume, hauteur et son du bourdon | `src/stats/settings.ts` |
 | `basse-harmonie:stats` | essais et erreurs, 60 sessions du jour, série, temps récents | `src/stats/stats.ts` |
 | `basse-harmonie:cards` | `[boîte, jour]` par carte | `src/review/storage.ts` |
 | `basse-harmonie:ear` | 1000 dernières réponses à l'oreille, avec la version du son | `src/stats/earLog.ts` |
@@ -73,11 +73,12 @@ partagent ce socle. Ils s'ouvrent par `#degres` et `#chant` ; l'accueil ne les m
   font qu'un, `degreeChoice` ramène l'un à l'autre). `TONICS[mode]` donne les 12 tonalités, `droneNote(tonique,
   registre)` la note du bourdon, `degreeNote(noteDuBourdon, degré)` celle à jouer, une octave au-dessus.
   `resolution` et `installationPhrase` sont des suites de degrés.
-- **`synth.drone`** : `start(midi)`, qui rejoint aussi une autre tonique en fondu, `stop`, `setVolume`, et
-  `getState`/`subscribe`. L'état (`off`, `starting`, `playing`, `blocked`) dit ce qui sonne vraiment.
+- **`synth.drone`** : `start(midi)`, qui rejoint aussi une autre tonique en fondu, `stop`, `setVolume`, `setTimbre`, et
+  `getState`/`subscribe`. `App.tsx` y applique le volume et le son réglés : un exercice n'a pas à s'en occuper. L'état (`off`, `starting`, `playing`, `blocked`) dit ce qui sonne vraiment.
 - **`synth.playMelody(étapes, { onStep, pace })`** : une étape est une note ou plusieurs ensemble. `onStep` est
   appelé quand l'oreille reçoit l'étape, retard du casque compris si le navigateur le donne.
-- **Dans l'interface** : `DroneControls` (lecture, hauteur, volumes), `useDrone`, et `useMelody` (étape
+- **Dans l'interface** : `DroneControls` (lecture, hauteur, volumes), `DroneSettings` (la section des
+  réglages, derrière `SHOW_RELATIVE_EAR` aussi ; la hauteur et le volume sont le même réglage), `useDrone`, et `useMelody` (étape
   entendue, son bloqué, lecture coupée).
 
 Règles :

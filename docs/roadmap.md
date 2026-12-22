@@ -20,7 +20,8 @@
 - **Oreille relative**, sur la branche `claude/oreille-fonctionnelle` : reconnaître les degrés sur un
   bourdon, et chanter une note avant de la vérifier. Le socle est prêt (voir
   [architecture](architecture.md#oreille-relative--le-socle-commun)), les deux exercices restent à faire et
-  l'accueil ne les montre pas. Le timbre du bourdon est à choisir à l'écoute.
+  l'accueil ne les montre pas. Les réglages du bourdon non plus ne sont
+  pas encore montrés.
 
 ## Candidats
 

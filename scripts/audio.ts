@@ -222,6 +222,10 @@ async function measureDrone() {
   const timbres = []
   for (const timbre of ['cello', 'pad', 'organ']) {
     for (const [register, lowest] of [['Grave', 36], ['Médium', 48]] as const) {
+      const start = (synth: Any, midi: number) => {
+        synth.drone.setTimbre(timbre)
+        void synth.drone.start(midi)
+      }
       let loudest = 0
       const fifths: number[] = []
       const levels: number[] = []
@@ -229,7 +233,7 @@ async function measureDrone() {
       const margins: number[] = []
       let swing = 0
       for (const midi of [lowest, lowest + 4, lowest + 7, lowest + 11]) {
-        const samples = await render(8, (synth) => void synth.drone.start(midi, timbre))
+        const samples = await render(8, (synth) => start(synth, midi))
         loudest = Math.max(loudest, peak(samples))
         const partials = partialsOf(samples, midi, Array.from({ length: 20 }, (_, i) => 1 + i / 3), 16)
         fifths.push(db(Math.max(partials[4]![1], partials[9]![1]) / partials[0]![1]))
@@ -245,10 +249,12 @@ async function measureDrone() {
         }
       }
       const STOP = 3
-      const stopped = await render(4, (synth) => void synth.drone.start(lowest, timbre), [STOP, (synth) => synth.drone.stop()])
+      const stopped = await render(4, (synth) => start(synth, lowest), [STOP, (synth) => synth.drone.stop()])
       const steady = corner(range(stopped, 1.5, 2.9))
-      const early = await render(2, (synth) => void synth.drone.start(lowest, timbre), [0.4, (synth) => synth.drone.stop()])
-      const moved = await render(5, (synth) => void synth.drone.start(lowest, timbre), [STOP, (synth) => synth.drone.start(lowest + 7, timbre)])
+      const early = await render(2, (synth) => start(synth, lowest), [0.4, (synth) => synth.drone.stop()])
+      const moved = await render(5, (synth) => start(synth, lowest), [STOP, (synth) => synth.drone.start(lowest + 7)])
+      const other = timbre === 'cello' ? 'pad' : 'cello'
+      const changed = await render(5, (synth) => start(synth, lowest), [STOP, (synth) => synth.drone.setTimbre(other)])
       timbres.push({
         timbre,
         register,
@@ -265,6 +271,8 @@ async function measureDrone() {
         click: db(
           Math.max(corner(range(stopped, 0, 1)), corner(range(stopped, STOP - 0.05, 4)), corner(early), corner(range(moved, STOP - 0.05, 4)) / 1.5) / steady,
         ),
+        // Compared with the brighter of the two sounds, before and after.
+        change: db(corner(range(changed, STOP - 0.05, 4)) / Math.max(steady, corner(range(changed, 4, 5)))),
       })
     }
   }
@@ -305,7 +313,7 @@ for (const [i, entry] of entries.entries()) {
       console.log(`       volume perçu                  ${fr(d.level, 1)} dB(A), écart de ${fr(d.spread, 1)} dB selon la tonique`)
       console.log(`       degré joué au-dessus          ${fr(d.below, 1)} dB(A) de plus, au pire`)
       console.log(`       marge avant masquage          ${fr(d.margin, 1)} dB, au pire (estimation)`)
-      console.log(`       fondus                        ${fr(d.rise, 1)} dB à 1 s, ${fr(d.end)} dB 0,35 s après l’arrêt, angle ${fr(d.click, 1)} dB`)
+      console.log(`       fondus                        ${fr(d.rise, 1)} dB à 1 s, ${fr(d.end)} dB 0,35 s après l’arrêt, angle ${fr(d.click, 1)} dB, ${fr(d.change, 1)} dB au changement de son`)
     }
   }
   const defects = [
@@ -317,7 +325,7 @@ for (const [i, entry] of entries.entries()) {
     drone?.timbres.some(({ fifth }) => fifth > -50) && 'harmonique 5 dans le bourdon',
     drone?.timbres.some(({ swing }) => swing > 6) && 'battement trop marqué',
     drone?.timbres.some(({ margin }) => margin < 6) && 'degré masqué par le bourdon',
-    drone?.timbres.some(({ end, click }) => end > -50 || click > 3) && 'clic du bourdon',
+    drone?.timbres.some(({ end, click, change }) => end > -50 || click > 3 || change > 3) && 'clic du bourdon',
   ].filter(Boolean)
   if (defects.length > 0) {
     console.log(`  DÉFAUT : ${defects.join(', ')}`)

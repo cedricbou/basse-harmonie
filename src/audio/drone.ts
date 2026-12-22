@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 cedricbou
 // SPDX-License-Identifier: LGPL-3.0-or-later
+import { DEFAULT_DRONE_TIMBRE, type DroneTimbreId } from '../core/degree'
 import { midiToFrequency } from './pitch'
 import { clampVolume, volumeToGain } from './volume'
 
@@ -22,8 +23,10 @@ export interface Drone {
    * Starts it, or moves it to another tonic with a crossfade; same tonic: does
    * nothing. The first time, call it from a user gesture. True once it sounds.
    */
-  start(midi: number, timbre?: DroneTimbreId): Promise<boolean>
+  start(midi: number): Promise<boolean>
   stop(): void
+  /** Sound of the next starts. While it plays, changes it right away with a crossfade. */
+  setTimbre(timbre: DroneTimbreId): void
   /** 0 to 1, clamped. */
   setVolume(volume: number): void
   /** For `useSyncExternalStore`: the same object until something changes. */
@@ -31,12 +34,6 @@ export interface Drone {
   /** Returns how to unsubscribe. */
   subscribe(listener: () => void): () => void
 }
-
-/**
- * TEMPORARY: three candidates, for the owner to choose one by ear. Then keep a
- * single constant, and drop `DroneTimbreId` and the second parameter of `start`.
- */
-export type DroneTimbreId = 'cello' | 'pad' | 'organ'
 
 interface DroneTimbre {
   /**
@@ -77,8 +74,6 @@ const TIMBRES: Record<DroneTimbreId, DroneTimbre> = {
     level: 0.071,
   },
 }
-
-export const DEFAULT_DRONE_TIMBRE: DroneTimbreId = 'cello'
 
 /** Cents between the two oscillators: about 4 on each side of the tonic. */
 const SPREAD = 8
@@ -156,7 +151,7 @@ export function createDrone(ready: () => AudioContext | null, initialVolume = 0.
   let volume = clampVolume(initialVolume)
   let output: { readonly context: AudioContext; readonly bus: GainNode } | null = null
   let voice: Voice | null = null
-  let timbre: DroneTimbreId = DEFAULT_DRONE_TIMBRE
+  let timbre = DEFAULT_DRONE_TIMBRE
   let started: Promise<boolean> = Promise.resolve(false)
   let settle: (sounds: boolean) => void = () => {}
   let state = OFF
@@ -220,31 +215,37 @@ export function createDrone(ready: () => AudioContext | null, initialVolume = 0.
     setTimeout(check, START_POLL)
   }
 
-  return {
-    start(midi, id = DEFAULT_DRONE_TIMBRE) {
-      if (voice && state.tonic === midi && timbre === id) return started
-      try {
-        const target = open()
-        if (target) {
-          const { context, bus } = target
-          const moving = voice !== null
-          release(CROSSFADE)
-          started = new Promise((resolve) => (settle = resolve))
-          timbre = id
-          const at = context.currentTime + LOOKAHEAD
-          voice = startVoice(context, bus, midi, TIMBRES[id], at, moving ? CROSSFADE : FADE_IN)
-          // Moving does not interrupt it.
-          change({ status: state.status === 'playing' ? 'playing' : 'starting', tonic: midi })
-          watchStart(context, voice, midi, at)
-          return started
-        }
-      } catch {
-        // Reported below.
+  /** A new voice, in place of the current one if any. */
+  const play = (midi: number): Promise<boolean> => {
+    try {
+      const target = open()
+      if (target) {
+        const { context, bus } = target
+        const moving = voice !== null
+        release(CROSSFADE)
+        started = new Promise((resolve) => (settle = resolve))
+        const at = context.currentTime + LOOKAHEAD
+        voice = startVoice(context, bus, midi, TIMBRES[timbre], at, moving ? CROSSFADE : FADE_IN)
+        // Moving does not interrupt it.
+        change({ status: state.status === 'playing' ? 'playing' : 'starting', tonic: midi })
+        watchStart(context, voice, midi, at)
+        return started
       }
-      stop('blocked')
-      return Promise.resolve(false)
-    },
+    } catch {
+      // Reported below.
+    }
+    stop('blocked')
+    return Promise.resolve(false)
+  }
+
+  return {
+    start: (midi) => (voice && state.tonic === midi ? started : play(midi)),
     stop: () => stop(),
+    setTimbre(id) {
+      if (id === timbre) return
+      timbre = id
+      if (voice && state.tonic !== null) void play(state.tonic)
+    },
     setVolume(value) {
       volume = clampVolume(value)
       try {

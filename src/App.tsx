@@ -146,9 +146,10 @@ export default function App() {
 
   const updating = useUpdate() === 'applying'
 
-  const { volume, droneVolume, notation } = settings.value
+  const { volume, droneVolume, droneTimbre, notation } = settings.value
   useEffect(() => synth.setVolume(volume), [volume])
   useEffect(() => synth.drone.setVolume(droneVolume), [droneVolume])
+  useEffect(() => synth.drone.setTimbre(droneTimbre), [droneTimbre])
 
   // --- Navigation
 

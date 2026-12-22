@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 cedricbou
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DRONE_TIMBRE_LABELS, type DroneTimbreId } from '../core/degree'
 import { n } from '../core/testUtils'
-import { createBassSynth, type DroneTimbreId } from '.'
+import { createBassSynth } from '.'
 import { fakeContext } from './testUtils'
 
 beforeEach(() => void vi.useFakeTimers())
@@ -51,9 +52,10 @@ describe('drone', () => {
     expect(length).toBeGreaterThanOrEqual(0.5)
   })
 
-  it.each<DroneTimbreId>(['cello', 'pad', 'organ'])('%s has nothing but the tonic and its fifth', (timbre) => {
+  it.each(Object.keys(DRONE_TIMBRE_LABELS) as DroneTimbreId[])('%s has nothing but the tonic and its fifth', (timbre) => {
     const { drone, context } = setUp()
-    void drone.start(36, timbre)
+    drone.setTimbre(timbre)
+    void drone.start(36)
     for (const [, sines] of context.createPeriodicWave.mock.calls) {
       sines.forEach((amplitude, harmonic) => {
         if (amplitude !== 0) expect([1, 2, 3, 4, 6, 8, 12, 16]).toContain(harmonic)
@@ -96,6 +98,31 @@ describe('drone', () => {
     await pass(0.2)
     expect(await moved).toBe(true)
     expect(seen).toEqual(['playing'])
+  })
+
+  it('changes its sound without a pause, and keeps it', async () => {
+    const { context, drone, oscillators, lasting, pass } = setUp()
+    /** Harmonics of the latest voice. */
+    const sound = () => context.createPeriodicWave.mock.calls.at(-2)![1]
+    drone.setTimbre('pad')
+    expect(oscillators).toHaveLength(0)
+    void drone.start(36)
+    await pass(1)
+    const pad = sound()
+    const seen: string[] = []
+    drone.subscribe(() => seen.push(drone.getState().status))
+    drone.setTimbre('pad')
+    expect(oscillators).toHaveLength(3)
+    drone.setTimbre('organ')
+    expect(drone.getState()).toEqual({ status: 'playing', tonic: 36 })
+    expect(lasting()).toEqual(oscillators.slice(3))
+    expect(oscillators[3]!.frequency.value).toBe(oscillators[0]!.frequency.value)
+    const organ = sound()
+    expect(organ).not.toEqual(pad)
+    await pass(1)
+    expect(seen).toEqual([])
+    void drone.start(43)
+    expect(sound()).toEqual(organ)
   })
 
   it('starts again after a stop', async () => {

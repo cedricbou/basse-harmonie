@@ -130,6 +130,18 @@ export type DroneRegister = 'low' | 'mid'
 /** French labels. */
 export const DRONE_REGISTER_LABELS: Record<DroneRegister, string> = { low: 'Grave', mid: 'Médium' }
 
+/** Sound of the drone. Saved in the settings: never rename one. */
+export type DroneTimbreId = 'cello' | 'pad' | 'organ'
+
+export const DEFAULT_DRONE_TIMBRE: DroneTimbreId = 'cello'
+
+/** French labels, in the order they are offered. */
+export const DRONE_TIMBRE_LABELS: Record<DroneTimbreId, string> = {
+  cello: 'Violoncelle',
+  pad: 'Pad doux',
+  organ: 'Orgue feutré',
+}
+
 /** Sounding pitch of the drone: C2 to B2 in `low`, C3 to B3 in `mid`. */
 export const droneNote = ({ letter, accidental }: Tonic, register: DroneRegister): Note => ({
   letter,

@@ -1,6 +1,12 @@
 // SPDX-FileCopyrightText: 2026 cedricbou
 // SPDX-License-Identifier: LGPL-3.0-or-later
-import { DRONE_REGISTER_LABELS, type DroneRegister } from '../core/degree'
+import {
+  DEFAULT_DRONE_TIMBRE,
+  DRONE_REGISTER_LABELS,
+  DRONE_TIMBRE_LABELS,
+  type DroneRegister,
+  type DroneTimbreId,
+} from '../core/degree'
 import { DIRECTION_LABELS, LEVEL_LABELS, type DirectionSetting, type LevelId } from '../core/levels'
 import type { Notation } from '../core/note'
 import { ALL_REGISTERS, UPPER_REGISTERS, type RegisterId } from '../core/register'
@@ -21,6 +27,7 @@ export interface Settings {
   /** Volume of the drone, 0 to 1. */
   readonly droneVolume: number
   readonly droneRegister: DroneRegister
+  readonly droneTimbre: DroneTimbreId
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -32,6 +39,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lowNotes: true,
   droneVolume: 0.8,
   droneRegister: 'low',
+  droneTimbre: DEFAULT_DRONE_TIMBRE,
 }
 
 /** Whether the ear exercise can be played. */
@@ -56,7 +64,7 @@ function volumeOf(value: unknown, fallback: number): number {
 export function loadSettings(storage: KeyValueStorage | null): Settings {
   const raw = readObject(storage, SETTINGS_KEY)
   if (raw?.version !== SETTINGS_VERSION) return DEFAULT_SETTINGS
-  const { level, direction, notation, sound, volume, lowNotes, droneVolume, droneRegister } = raw
+  const { level, direction, notation, sound, volume, lowNotes, droneVolume, droneRegister, droneTimbre } = raw
   const defaults = DEFAULT_SETTINGS
   return {
     level: oneOf(level, Object.keys(LEVEL_LABELS) as LevelId[], defaults.level),
@@ -73,6 +81,7 @@ export function loadSettings(storage: KeyValueStorage | null): Settings {
     // Came with the drone: absent from older data.
     droneVolume: volumeOf(droneVolume, defaults.droneVolume),
     droneRegister: oneOf(droneRegister, Object.keys(DRONE_REGISTER_LABELS) as DroneRegister[], defaults.droneRegister),
+    droneTimbre: oneOf(droneTimbre, Object.keys(DRONE_TIMBRE_LABELS) as DroneTimbreId[], defaults.droneTimbre),
   }
 }
 

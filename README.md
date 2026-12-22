@@ -10,7 +10,8 @@ téléphone ou ordinateur et marche hors ligne après la première visite. Tout 
 - **Leçons** : reconnaître les intervalles à l'oreille, par étapes (découvrir, comparer, quiz), niveau par niveau et dans chaque sens.
 - **Progrès** : cartes acquises et temps de réponse par exercice, taux d'erreur par intervalle et par sens, dernières sessions.
 - **Écoute** (dans Progrès) : ce que tu reconnais le mieux à l'oreille, par registre et par intervalle, tes confusions, et de quoi les cibler.
-- **Réglages** : niveau, sens, notation, son, volume et notes graves à l'oreille.
+- **Réglages** : niveau, sens, notation, son, volume et notes graves à l'oreille. Le son, la hauteur et le volume du
+  bourdon s'y ajouteront avec les exercices d'oreille relative.
 
 ## Installation
 

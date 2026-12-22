@@ -11,6 +11,16 @@ export const EAR_LOG_VERSION = 1
 export const EAR_LOG_LIMIT = 1000
 
 /**
+ * Version of the synth's sound, noted with each answer: a sound that carries
+ * low notes better or worse changes how hard each register is. Add one when the
+ * sound changes: the registers are then compared afresh, and nothing is lost.
+ * 1 was dull in the low register, with overlapping notes; 2 is "round".
+ */
+export const CURRENT_SOUND = 2
+/** Answers without a version were given before versions existed. */
+const FIRST_SOUND = 1
+
+/**
  * - daily, free: choices and notes of the settings.
  * - register: free practice in a single register, with every choice of the level.
  * - pair: free practice of two intervals, the only choices.
@@ -33,6 +43,8 @@ export interface EarAnswer {
   readonly source: EarSource
   /** Whether the low register could be drawn. */
   readonly lowNotes: boolean
+  /** Sound it was heard with, see `CURRENT_SOUND`. */
+  readonly sound: number
 }
 
 /** Oldest first. */
@@ -40,10 +52,15 @@ export type EarLog = readonly EarAnswer[]
 
 const INTERVAL_IDS = earChoices('N3')
 
-/** [day, asked, chosen, direction, lower, ms, source, lowNotes] */
+/**
+ * [day, asked, chosen, direction, lower, ms, source, lowNotes, sound?]
+ *
+ * Versions of the app older than `sound` read the first eight and ignore the
+ * rest. If one saves the log again, the answers stay, as given with the first sound.
+ */
 function parseAnswer(row: unknown): EarAnswer[] {
   if (!Array.isArray(row)) return []
-  const [day, asked, chosen, direction, lower, ms, source, lowNotes] = row as unknown[]
+  const [day, asked, chosen, direction, lower, ms, source, lowNotes, sound] = row as unknown[]
   const valid =
     Number.isSafeInteger(day) &&
     // The range of Date: a day beyond it could not be displayed.
@@ -65,6 +82,7 @@ function parseAnswer(row: unknown): EarAnswer[] {
     ms: Number.isSafeInteger(ms) && (ms as number) >= 0 ? (ms as number) : null,
     source: source as EarSource,
     lowNotes: lowNotes === 1,
+    sound: Number.isSafeInteger(sound) && (sound as number) > FIRST_SOUND ? (sound as number) : FIRST_SOUND,
   }]
 }
 
@@ -77,7 +95,10 @@ export function loadEarLog(storage: KeyValueStorage | null): EarLog {
 
 /** Never throws. Returns false if nothing was saved. */
 export function saveEarLog(storage: KeyValueStorage | null, log: EarLog): boolean {
-  const answers = log.map((a) => [a.day, a.asked, a.chosen, a.direction, a.lower, a.ms, a.source, a.lowNotes ? 1 : 0])
+  const answers = log.map((a) => [
+    a.day, a.asked, a.chosen, a.direction, a.lower, a.ms, a.source, a.lowNotes ? 1 : 0,
+    ...(a.sound === FIRST_SOUND ? [] : [a.sound]),
+  ])
   return writeObject(storage, EAR_LOG_KEY, { version: EAR_LOG_VERSION, answers })
 }
 

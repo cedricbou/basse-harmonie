@@ -33,13 +33,18 @@ export interface BassSynthOptions {
   readonly createContext?: () => AudioContext | null
 }
 
-/** Timings in seconds. */
-const LOOKAHEAD = 0.02
+// Timings, in seconds.
+
+/** Late enough for the first attack to be scheduled ahead of the audio clock, or it would click. */
+const LOOKAHEAD = 0.06
 const NOTE_LENGTH = 1.4
-const STEP = 0.7
+/** From one note of an interval to the next. */
+const STEP = 0.9
+/** Silence before the next note: overlapping, two low notes blur into one another. */
+const GAP = 0.12
 const CHORD_LENGTH = 1.8
-const ATTACK = 0.006
-const RELEASE = 0.04
+const ATTACK = 0.004
+const RELEASE = 0.025
 const CUT = 0.01
 /** After this many time constants an exponential decay is inaudible. */
 const TAIL = 8
@@ -48,8 +53,36 @@ const TAIL = 8
 const START_POLL = 25
 const START_TIMEOUT = 1500
 
+/** Peak gains, chosen with `KNEE`: nothing the app plays goes over it. */
+const NOTE_LEVEL = 0.48
+/** Quieter, as two notes add up. */
+const CHORD_LEVEL = 0.296
+/** Hz. Above it notes get quieter, as the ear hears them louder. */
+const FULL_LEVEL_BELOW = 110
+
 /** Highest level the limiter's curve covers, in full-scale units. */
 const LIMITER_RANGE = 4
+/** Below it the limiter changes nothing: bending two notes together would add frequencies of its own. */
+const KNEE = 0.7
+
+/*
+ * The "round" sound, chosen by ear by the owner: see docs/decisions.md. Changing
+ * it changes how hard intervals are to recognise: see `CURRENT_SOUND` in
+ * `stats/earLog.ts`. Filters follow the note, `track` times its frequency, to
+ * keep the same colour all over the neck.
+ */
+const SAW = 0.5
+/** Few harmonics: it thickens the fundamental, in phase with the saw. */
+const TRIANGLE = 0.15
+/** Broad bump around harmonics 2 to 4, by which the ear places a low note. */
+const BODY = { base: 60, track: 2.2, q: 0.7, gain: 9 }
+/** Takes a little of the lowest end away, in dB below `frequency`. */
+const SHELF = { frequency: 130, gain: -1 }
+/** The low-pass filter opens on the attack, then closes: as on a string, the highs die first. */
+const OPEN = { base: 1200, track: 8 }
+const CLOSED = { base: 150, track: 2.8 }
+/** Time constant of that closing, in seconds. */
+const CLOSING = 0.4
 
 interface Graph {
   readonly context: AudioContext
@@ -79,11 +112,13 @@ function volumeToGain(volume: number): number {
   return volume * volume
 }
 
-/** Soft limiter: nearly linear at low level, never above full scale. */
+/** A safety net: exactly linear up to the knee, never above full scale. */
 function limiterCurve(): Float32Array<ArrayBuffer> {
   const curve = new Float32Array(2049)
   for (let i = 0; i < curve.length; i++) {
-    curve[i] = Math.tanh(((i / (curve.length - 1)) * 2 - 1) * LIMITER_RANGE)
+    const x = ((i / (curve.length - 1)) * 2 - 1) * LIMITER_RANGE
+    const a = Math.abs(x)
+    curve[i] = Math.sign(x) * (a <= KNEE ? a : KNEE + (1 - KNEE) * Math.tanh((a - KNEE) / (1 - KNEE)))
   }
   return curve
 }
@@ -93,19 +128,14 @@ function buildGraph(context: AudioContext, volume: number): Graph {
   input.gain.value = 1 / LIMITER_RANGE
   const limiter = context.createWaveShaper()
   limiter.curve = limiterCurve()
-  limiter.oversample = '2x'
+  limiter.oversample = '4x'
   const output = context.createGain()
   output.gain.value = volumeToGain(volume)
   input.connect(limiter).connect(output).connect(context.destination)
   return { context, input, volume: output }
 }
 
-/**
- * Saw and triangle through a closing low-pass filter, plus a clean sine on the
- * fundamental. Small speakers reproduce little below 200 Hz, so low notes are
- * heard through their harmonics: the filter never closes below 700 Hz and a
- * bump around 600 Hz brings those harmonics forward.
- */
+/** Saw and triangle through the body bump, the shelf and the closing low-pass filter. */
 function scheduleNote(
   { context }: Graph,
   { gate, oscillators }: Playback,
@@ -116,11 +146,12 @@ function scheduleNote(
 ): void {
   const frequency = midiToFrequency(midi)
   const end = start + length
+  const at = ({ base, track }: { base: number; track: number }) => base + track * frequency
 
   const envelope = context.createGain()
   envelope.gain.value = 0
   envelope.gain.setValueAtTime(0, start)
-  envelope.gain.linearRampToValueAtTime(level, start + ATTACK)
+  envelope.gain.linearRampToValueAtTime(level * Math.min(1, FULL_LEVEL_BELOW / frequency) ** 0.5, start + ATTACK)
   envelope.gain.setTargetAtTime(0, start + ATTACK, 0.7)
   envelope.gain.setTargetAtTime(0, end, RELEASE)
   envelope.connect(gate)
@@ -128,16 +159,20 @@ function scheduleNote(
   const filter = context.createBiquadFilter()
   filter.type = 'lowpass'
   filter.Q.value = 1
-  filter.frequency.setValueAtTime(2400 + frequency * 4, start)
-  filter.frequency.setTargetAtTime(700 + frequency * 2, start + ATTACK, 0.18)
+  filter.frequency.setValueAtTime(at(OPEN), start)
+  filter.frequency.setTargetAtTime(at(CLOSED), start + ATTACK, CLOSING)
   filter.connect(envelope)
 
-  const presence = context.createBiquadFilter()
-  presence.type = 'peaking'
-  presence.frequency.value = 600
-  presence.Q.value = 0.7
-  presence.gain.value = 9
-  presence.connect(filter)
+  const body = context.createBiquadFilter()
+  body.type = 'peaking'
+  body.frequency.value = at(BODY)
+  body.Q.value = BODY.q
+  body.gain.value = BODY.gain
+  const shelf = context.createBiquadFilter()
+  shelf.type = 'lowshelf'
+  shelf.frequency.value = SHELF.frequency
+  shelf.gain.value = SHELF.gain
+  body.connect(shelf).connect(filter)
 
   const addOscillator = (type: OscillatorType, gain: number, destination: AudioNode) => {
     const oscillator = context.createOscillator()
@@ -150,9 +185,8 @@ function scheduleNote(
     oscillator.stop(end + RELEASE * TAIL)
     oscillators.push(oscillator)
   }
-  addOscillator('sawtooth', 0.45, presence)
-  addOscillator('triangle', 0.25, presence)
-  addOscillator('sine', 0.4, envelope)
+  addOscillator('sawtooth', SAW, body)
+  addOscillator('triangle', TRIANGLE, body)
 }
 
 export function createBassSynth(options: BassSynthOptions = {}): BassSynth {
@@ -248,16 +282,15 @@ export function createBassSynth(options: BassSynthOptions = {}): BassSynth {
     unlock: () => safely(() => void ready()),
     playNote: (note) =>
       void play((target, playback, start) =>
-        scheduleNote(target, playback, toMidi(note), start, NOTE_LENGTH, 0.8),
+        scheduleNote(target, playback, toMidi(note), start, NOTE_LENGTH, NOTE_LEVEL),
       ),
     playInterval: (from, to) =>
       play((target, playback, start) => {
         const [first, second] = [toMidi(from), toMidi(to)]
-        scheduleNote(target, playback, first, start, STEP - RELEASE, 0.8)
-        scheduleNote(target, playback, second, start + STEP, STEP - RELEASE, 0.8)
-        // Quieter, so that both together stay clear of the limiter.
-        scheduleNote(target, playback, first, start + 2 * STEP, CHORD_LENGTH, 0.5)
-        scheduleNote(target, playback, second, start + 2 * STEP, CHORD_LENGTH, 0.5)
+        scheduleNote(target, playback, first, start, STEP - GAP, NOTE_LEVEL)
+        scheduleNote(target, playback, second, start + STEP, STEP - GAP, NOTE_LEVEL)
+        scheduleNote(target, playback, first, start + 2 * STEP, CHORD_LENGTH, CHORD_LEVEL)
+        scheduleNote(target, playback, second, start + 2 * STEP, CHORD_LENGTH, CHORD_LEVEL)
       }),
     stop: () => safely(cut),
     setVolume: (value) =>

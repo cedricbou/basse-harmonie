@@ -36,7 +36,7 @@ Tout est dans `localStorage`, sous cinq clés indépendantes, chacune avec `vers
 | `basse-harmonie:settings` | niveau, sens, notation, son, volume, notes graves | `src/stats/settings.ts` |
 | `basse-harmonie:stats` | essais et erreurs, 60 sessions du jour, série, temps récents | `src/stats/stats.ts` |
 | `basse-harmonie:cards` | `[boîte, jour]` par carte | `src/review/storage.ts` |
-| `basse-harmonie:ear` | 1000 dernières réponses à l'oreille | `src/stats/earLog.ts` |
+| `basse-harmonie:ear` | 1000 dernières réponses à l'oreille, avec la version du son | `src/stats/earLog.ts` |
 | `basse-harmonie:lessons` | sens choisi, meilleur score par étape et par sens | `src/lessons/progress.ts` |
 
 - Une version inconnue donne des données vides, que la réponse suivante écrase. Augmenter `version`
@@ -44,7 +44,8 @@ Tout est dans `localStorage`, sous cinq clés indépendantes, chacune avec `vers
 - Clés figées : identifiants d'intervalles, d'exercices, de leçons et d'étapes, `cardKey`, `stepKey`.
   Ajouter est sans danger, renommer ne l'est pas.
 - `src/stats/stats.test.ts` (« V1 data ») relit des statistiques et des réglages écrits tels quels par
-  la V1. Les formats arrivés ensuite n'ont pas encore cette copie mot pour mot : avant de toucher à
+  la V1, et `src/stats/earLog.test.ts` un journal d'écoute écrit avant la version du son. `cards`,
+  `lessons`, `times` et `lowNotes` n'ont pas encore cette copie mot pour mot : avant de toucher à
   l'un d'eux, commence par l'ajouter, à partir de la version en ligne et avec des valeurs inventées.
 - Le site partage son origine avec les autres projets GitHub Pages du compte : garde le préfixe
   `basse-harmonie:`, et ne vide jamais `localStorage` ni les caches en entier.

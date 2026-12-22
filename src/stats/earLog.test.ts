@@ -7,6 +7,7 @@ import {
   compareRates,
   compareWithin,
   confusedPairs,
+  CURRENT_SOUND,
   directionScore,
   EAR_LOG_KEY,
   EAR_LOG_LIMIT,
@@ -18,6 +19,7 @@ import {
   registerScores,
   resetEarLog,
   saveEarLog,
+  soundChanged,
   type EarAnswer,
   type EarSource,
   type KeyValueStorage,
@@ -39,7 +41,7 @@ function answers(
   register: keyof typeof LOWER,
   right: number,
   total: number,
-  { asked = '5J' as IntervalId, wrong = '8ve' as IntervalId, source = 'daily' as EarSource, lowNotes = true, ms = 2000, direction = 'asc' as Direction } = {},
+  { asked = '5J' as IntervalId, wrong = '8ve' as IntervalId, source = 'daily' as EarSource, lowNotes = true, ms = 2000, direction = 'asc' as Direction, sound = CURRENT_SOUND } = {},
 ): EarAnswer[] {
   return Array.from({ length: total }, (_, i) => ({
     day: 20_000,
@@ -50,6 +52,7 @@ function answers(
     ms,
     source,
     lowNotes,
+    sound,
   }))
 }
 
@@ -153,6 +156,52 @@ describe('registerFinding', () => {
   })
 })
 
+describe('answers given with the first sound', () => {
+  /** Written by the version online on 2026-12-22, while a script answered: 7 free questions, then a quiz. */
+  const V1_LOG =
+    '{"version":1,"answers":[[20809,"5J","5J","desc",35,1418,"free",1],[20809,"7m","3m","asc",30,0,"free",1],[20809,"8ve","8ve","desc",28,0,"free",1],[20809,"7m","7m","desc",27,0,"free",1],[20809,"4J","3m","desc",48,0,"free",1],' +
+    '[20809,"3M","3M","asc",37,0,"free",1],[20809,"5J","5J","desc",30,0,"free",1],[20809,"5J","5J","asc",35,0,"lesson",0],[20809,"5J","5J","asc",40,0,"lesson",0],[20809,"8ve","8ve","asc",38,0,"lesson",0],[20809,"8ve","8ve","asc",35,0,"lesson",0],' +
+    '[20809,"5J","8ve","asc",37,0,"lesson",0],[20809,"8ve","8ve","asc",39,0,"lesson",0],[20809,"5J","5J","asc",34,0,"lesson",0],[20809,"8ve","8ve","asc",37,0,"lesson",0],[20809,"8ve","8ve","asc",39,0,"lesson",0],[20809,"8ve","8ve","asc",34,0,"lesson",0]]}'
+
+  it('are all kept, and saved as they were', () => {
+    const storage = memoryStorage({ [EAR_LOG_KEY]: V1_LOG })
+    const log = loadEarLog(storage)
+    expect(log).toHaveLength(17)
+    expect(log.every(({ sound }) => sound === 1)).toBe(true)
+    saveEarLog(storage, log)
+    expect(storage.getItem(EAR_LOG_KEY)).toBe(V1_LOG)
+  })
+
+  it('count everywhere but in the comparison of registers', () => {
+    const log = loadEarLog(memoryStorage({ [EAR_LOG_KEY]: V1_LOG }))
+    expect(registerScores(log, true).map(({ total }) => total)).toEqual([0, 0, 0])
+    expect(intervalScores(fullChoice(log)).reduce((sum, { total }) => sum + total, 0)).toBe(7)
+    expect(directionScore(fullChoice(log), 'desc')).toMatchObject({ right: 4, total: 5 })
+    const mixed = [...log, ...answers('low', 25, 30), ...answers('mid', 25, 30), ...answers('high', 25, 30)]
+    expect(registerScores(mixed, true).map(({ total }) => total)).toEqual([30, 30, 30])
+  })
+
+  it('cannot make a register harder', () => {
+    const old = [...answers('low', 0, 60, { sound: 1 }), ...answers('mid', 60, 60, { sound: 1 })]
+    const log = [...old, ...answers('low', 25, 30), ...answers('mid', 25, 30), ...answers('high', 25, 30)]
+    expect(registerFinding(log, true)).toEqual({ kind: 'noClearGap' })
+  })
+
+  it('are mentioned only when the comparison leaves them out', () => {
+    expect(soundChanged(loadEarLog(memoryStorage({ [EAR_LOG_KEY]: V1_LOG })), true)).toBe(true)
+    expect(soundChanged([...answers('low', 1, 1), ...answers('mid', 1, 1, { source: 'lesson', sound: 1 })], true)).toBe(false)
+  })
+
+  it('new rows only add a ninth value, which older versions ignore', () => {
+    const storage = memoryStorage({ [EAR_LOG_KEY]: V1_LOG })
+    saveEarLog(storage, addEarAnswer(loadEarLog(storage), answers('low', 1, 1)[0]!))
+    const { version, answers: rows } = JSON.parse(storage.getItem(EAR_LOG_KEY)!)
+    expect(version).toBe(1)
+    expect(rows.slice(0, -1)).toEqual(JSON.parse(V1_LOG).answers)
+    expect(rows.at(-1)).toEqual([20_000, '5J', '5J', 'asc', 28, 2000, 'daily', 1, CURRENT_SOUND])
+  })
+})
+
 test('intervals: best to worst, those rarely asked last', () => {
   const log = [
     ...answers('mid', 2, 8, { asked: '3m' }),
@@ -194,7 +243,7 @@ test('directions, and answers with every choice', () => {
 
 describe('log', () => {
   const answer: EarAnswer = {
-    day: 20_809, asked: '4A', chosen: '5J', direction: 'desc', lower: 30, ms: 1234, source: 'free', lowNotes: true,
+    day: 20_809, asked: '4A', chosen: '5J', direction: 'desc', lower: 30, ms: 1234, source: 'free', lowNotes: true, sound: CURRENT_SOUND,
   }
 
   it('is bounded, rounded and compact', () => {
@@ -216,14 +265,16 @@ describe('log', () => {
   })
 
   it('drops only the invalid answers', () => {
-    const good = [20_809, '4A', '5J', 'desc', 30, 1234, 'free', 1]
+    const good = [20_809, '4A', '5J', 'desc', 30, 1234, 'free', 1, 2]
     const change = (index: number, value: unknown) => good.map((old, i) => (i === index ? value : old))
     const rows = [
       good, null, 'x', [], change(0, 'x'), change(1, '5d'), change(2, 'toString'), change(3, 'up'), change(4, 22),
-      change(4, 30.5), change(6, 'other'), change(5, null), change(5, -4), change(0, 1e12),
+      change(4, 30.5), change(6, 'other'), change(5, null), change(5, -4), change(0, 1e12), change(8, 'x'),
     ]
     const text = JSON.stringify({ version: 1, answers: rows })
-    expect(loadEarLog(memoryStorage({ [EAR_LOG_KEY]: text }))).toEqual([answer, { ...answer, ms: null }, { ...answer, ms: null }])
+    expect(loadEarLog(memoryStorage({ [EAR_LOG_KEY]: text }))).toEqual([
+      answer, { ...answer, ms: null }, { ...answer, ms: null }, { ...answer, sound: 1 },
+    ])
   })
 
   it('works without storage', () => {

@@ -21,14 +21,20 @@ propriétaire **pour cette livraison**.
    statistiques personnelles, texte ou exercice recopié. Le dépôt et ses messages de commit sont publics.
 4. **Documentation** : `docs/roadmap.md`, `docs/decisions.md` s'il y a eu un choix, README si le
    comportement change.
-5. **Commit** en français : un titre qui dit ce que le joueur y gagne. Pousse la branche, ouvre une pull
-   request (`gh pr create`) : c'est elle qui lance la CI. Attends avec `gh pr checks --watch`.
+5. **Commit** en français : un titre qui dit ce que le joueur y gagne. Pousse la branche. La CI ne s'y
+   lance qu'avec une pull request, ou à la main : `gh workflow run ci.yml --ref <branche>`. Dans les
+   conteneurs cloud de Claude, l'API GraphQL de GitHub est bloquée : `gh pr create` et `gh pr checks` échouent.
+   Passe par REST :
+   ```sh
+   gh api repos/cedricbou/basse-harmonie/pulls -f title='…' -f head='claude/<sujet>' -f base=main -f body='…'
+   gh run list -R cedricbou/basse-harmonie --branch claude/<sujet> --limit 3
+   ```
 6. **Demander l'accord** : résume ce qui change pour le joueur, ce qui a été vérifié et ce qui ne l'a pas
    été. Arrête-toi là tant que la réponse n'est pas un oui clair.
 7. **Fusionner**, puis suivre la publication :
    ```sh
-   gh run list --branch main --limit 3
-   gh run watch <id> --exit-status
+   gh run list -R cedricbou/basse-harmonie --branch main --limit 3
+   gh run watch <id> -R cedricbou/basse-harmonie --exit-status
    ```
 8. **Contrôler le site** avec le commit publié :
    ```sh

@@ -32,12 +32,17 @@ function fakeContext(state = 'suspended') {
     onended: null as (() => void) | null,
   })
   const oscillators: ReturnType<typeof node>[] = []
+  const gains: ReturnType<typeof node>[] = []
   const context = {
     state,
     currentTime: 10,
     destination: {},
     resume: vi.fn(() => Promise.resolve()),
-    createGain: vi.fn(node),
+    createGain: vi.fn(() => {
+      const gain = node()
+      gains.push(gain)
+      return gain
+    }),
     createBiquadFilter: vi.fn(node),
     createWaveShaper: vi.fn(node),
     createOscillator: vi.fn(() => {
@@ -46,7 +51,7 @@ function fakeContext(state = 'suspended') {
       return oscillator
     }),
   }
-  return { context, oscillators, asContext: context as unknown as AudioContext }
+  return { context, oscillators, gains, asContext: context as unknown as AudioContext }
 }
 
 describe('createBassSynth', () => {
@@ -115,7 +120,19 @@ describe('createBassSynth', () => {
   it('plays at sounding pitch', () => {
     const { oscillators, asContext } = fakeContext()
     createBassSynth({ createContext: () => asContext }).playNote(n('A1'))
-    expect(oscillators.map((o) => o.frequency.value)).toEqual([55, 55, 55])
+    expect(oscillators.map((o) => o.frequency.value)).toEqual([55, 55])
+  })
+
+  it('lets the first note die before the second starts', () => {
+    const { oscillators, gains, asContext } = fakeContext('running')
+    createBassSynth({ createContext: () => asContext }).playInterval(n('A1'), n('E2'))
+    const second = Math.min(...oscillators.filter((o) => o.frequency.value > 60).map((o) => o.start.mock.calls[0]![0]))
+    // Envelopes are the only gains with an attack.
+    const [envelope] = gains.filter(({ gain }) => gain.linearRampToValueAtTime.mock.calls.length > 0)
+    const [target, from, timeConstant] = envelope!.gain.setTargetAtTime.mock.lastCall!
+    expect(target).toBe(0)
+    // Below -40 dB, on top of its natural decay.
+    expect(Math.exp((from - second) / timeConstant)).toBeLessThan(0.01)
   })
 
   it('plays start, target, then both', () => {

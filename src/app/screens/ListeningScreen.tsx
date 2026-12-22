@@ -19,6 +19,7 @@ import {
   rate,
   registerFinding,
   registerScores,
+  soundChanged,
   type EarLog,
   type EarScore,
   type RegisterFinding,
@@ -123,6 +124,12 @@ export function ListeningScreen({ log, lowNotes, notation, onFocus, onBack }: Li
       <section className="grid gap-3 rounded-xl bg-surface p-5" data-testid="conclusion">
         <h2 className="text-xl font-bold">{title}</h2>
         <p>{detail}</p>
+        {soundChanged(log, lowNotes) && (
+          <p className="text-sm text-muted" data-testid="sound-changed">
+            Le son de la basse a changé, et avec lui la difficulté de chaque registre : cette comparaison repart donc de
+            zéro. Tes réponses d’avant comptent toujours dans les autres mesures.
+          </p>
+        )}
         {harder && (
           <Button onClick={() => onFocus({ kind: 'register', register: harder })}>
             Travailler {inRegister(harder)}

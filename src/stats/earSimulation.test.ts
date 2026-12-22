@@ -6,7 +6,7 @@ import { lowerMidi, registerOf, type RegisterId } from '../core/register'
 import { earInterval } from '../exercises'
 import { cardKey, cardOf, type Cards } from '../review'
 import { createRng, createSession, earChoicesOf, sessionReducer, type SessionConfig } from '../session'
-import { addEarAnswer, registerFinding, type EarLog } from '.'
+import { addEarAnswer, CURRENT_SOUND, registerFinding, type EarLog } from '.'
 
 const DAYS = 60
 
@@ -49,7 +49,7 @@ function simulate(
           state = sessionReducer(state, { type: 'answer', answer: { exercise, interval: chosen }, now: 1000, cards, today })
           cards = { ...cards, [key]: state.results.at(-1)!.after }
           log = addEarAnswer(log, {
-            day: today, asked, chosen, direction: question.direction, lower, ms: 1000, source: config.mode === 'daily' ? 'daily' : 'free', lowNotes: true,
+            day: today, asked, chosen, direction: question.direction, lower, ms: 1000, source: config.mode === 'daily' ? 'daily' : 'free', lowNotes: true, sound: CURRENT_SOUND,
           })
           state = sessionReducer(state, { type: 'next', now: 0, cards, today })
         } else {

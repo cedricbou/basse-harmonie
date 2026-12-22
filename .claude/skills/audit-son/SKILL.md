@@ -5,7 +5,8 @@ description: Mesurer ou faire évoluer le son du synthé de basse (timbre, grave
 
 # Auditer le son
 
-Lis d'abord « À l'étude : le timbre du synthé » dans `docs/roadmap.md` : ne refais pas ce qui a été essayé.
+Lis d'abord « le son « Rond » » dans `docs/decisions.md` : le propriétaire a choisi ce son à l'écoute, après
+en avoir écarté d'autres. Les prototypes `balanced` et `bright` sont sur la branche `claude/timbre`.
 
 ```sh
 npm run audio                                  # le synthé de l'application
@@ -23,6 +24,8 @@ aussi `createBassSynth`. **Ne le commite pas.**
 - **Harmoniques 2, 3, 4…**, par rapport à la fondamentale : plus elles sont fortes, plus la note est
   facile à situer, et plus elle semble haute.
 - **1re note quand la 2e commence** : le chevauchement. Plus c'est bas, plus les notes sont séparées.
+- Références du son « Rond » : 79 % sous 200 Hz sur La1, 1re note à -44 dB, intermodulation à -94 dB, crête
+  à 0,61. La crête doit rester sous 0,7 : au-delà, le limiteur déforme (`KNEE`).
 - **Intermodulation** : des fréquences que le limiteur ajoute quand deux notes sonnent ensemble.
 
 Le script ne mesure ni les clics d'un son coupé, ni le volume perçu : égalise les volumes avant de
@@ -36,5 +39,6 @@ comparer deux sons, sinon le plus fort semble meilleur.
 3. Après son accord seulement, modifie `src/audio/synth.ts`. `src/audio/audio.test.ts` vérifie la hauteur,
    l'ordre des notes et la coupure. La durée d'un intervalle change le rythme de l'exercice, et le
    chronomètre part à la fin de l'écoute.
-4. Un son plus clair rend l'oreille plus facile : les statistiques d'écoute d'avant et d'après ne se
-   comparent plus. Dis-le, et note la décision dans `docs/decisions.md`.
+4. Un autre son change la difficulté de chaque registre : ajoute 1 à `CURRENT_SOUND` (`src/stats/earLog.ts`).
+   La comparaison des registres repart alors de zéro, sans rien effacer, et l'écran Écoute le dit. Note la
+   décision dans `docs/decisions.md`.

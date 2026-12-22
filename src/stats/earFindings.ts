@@ -3,7 +3,7 @@
 import { INTERVALS, type Direction, type IntervalId } from '../core/interval'
 import { ALL_REGISTERS, registerOf, UPPER_REGISTERS, type RegisterId } from '../core/register'
 import { compareRates, compareWithin, type Score } from './compare'
-import type { EarLog } from './earLog'
+import { CURRENT_SOUND, type EarLog } from './earLog'
 import { medianOf, MIN_ATTEMPTS } from './stats'
 
 /** Answers needed in each register before comparing them. */
@@ -48,11 +48,19 @@ export const rate = ({ right, total }: Score) => (total === 0 ? 0 : right / tota
  * neither lessons nor focused practice. With the low notes on, those given
  * while they were off would weigh on the other registers only.
  */
-function comparable(log: EarLog, lowNotes: boolean): EarLog {
+function evenlyDrawn(log: EarLog, lowNotes: boolean): EarLog {
   return log.filter(
     (answer) => (answer.source === 'daily' || answer.source === 'free') && (answer.lowNotes || !lowNotes),
   )
 }
+
+/** With another sound, a register could be harder because of the sound itself. */
+const comparable = (log: EarLog, lowNotes: boolean) =>
+  evenlyDrawn(log, lowNotes).filter(({ sound }) => sound === CURRENT_SOUND)
+
+/** Whether answers are left out of the comparison only because the sound has changed since. */
+export const soundChanged = (log: EarLog, lowNotes: boolean) =>
+  evenlyDrawn(log, lowNotes).some(({ sound }) => sound !== CURRENT_SOUND)
 
 const inRegister = (log: EarLog, id: RegisterId) => log.filter(({ lower }) => registerOf(lower) === id)
 

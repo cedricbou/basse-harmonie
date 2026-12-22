@@ -92,6 +92,8 @@ départ, et 4A et 5d n’en font qu’une. L’octave et la position sont retir�
   indépendamment de l'intervalle et du sens. Sans les notes graves (Réglages), il en reste deux.
 - Les 1000 dernières réponses à l'oreille sont gardées, avec leur origine. Seules la session du jour et
   l'entraînement libre comparent les registres : leçons et pratique ciblée ne sont pas tirées à parts égales.
+- Chaque réponse note la version du son. Seules celles données avec le son actuel comparent les registres,
+  car le son change la difficulté de chacun ; les autres statistiques gardent toutes les réponses.
 - Un registre n'est dit plus difficile qu'avec 30 réponses dans chacun, au moins 10 points d'écart et
   p < 0,002, au test de deux proportions comme à celui de Cochran-Mantel-Haenszel, par intervalle. Ce
   seuil sévère tient compte des trois comparaisons, refaites chaque jour (`earSimulation.test.ts`).

@@ -73,3 +73,29 @@ figées par leur empreinte, Dependabot propose les mises à jour. Il n'y a pas d
 
 L'essai dans un navigateur se lance à la main, avant une livraison et après. L'ajouter au projet et à
 la CI téléchargerait un navigateur à chaque fois. À revoir si une régression passe à travers.
+
+## 2026-12-22 : le son « Rond »
+
+Choix du propriétaire, à l'écoute. L'ancien son était sombre dans le grave, et on
+craignait d'y confondre quinte et octave. Un son « Clair » marchait, mais les notes semblaient bien plus
+hautes, avec l'impression de tricher. Entre les deux, « Rond » a été préféré à « Équilibré ». Mesures de
+`npm run audio` :
+
+| | Ancien | Rond |
+| --- | --- | --- |
+| La1, énergie sous 200 Hz | 92 % | 79 % |
+| 1re note quand la 2e commence | -10 dB | -44 dB |
+| Intermodulation (La1 + Mi2) | -38 dB | -94 dB |
+| Crête la plus forte | 0,83 | 0,61 |
+
+Sur La1, « Équilibré » était à 65 % et « Clair » à 43 %. Le limiteur ne déforme plus rien sous 0,7 : ce n'est
+qu'une sécurité. Un intervalle dure 0,4 s de plus, pour séparer les notes ; le chronomètre part
+toujours à la fin de l'écoute.
+
+## 2026-12-22 : un nouveau son fait repartir la comparaison des registres
+
+L'ancien son pouvait desservir le grave : mélanger ses réponses à celles du nouveau ferait accuser un
+registre à la place du synthé. Chaque réponse à l'oreille note donc la version du son (`CURRENT_SOUND`,
+`src/stats/earLog.ts`), et seules celles du son actuel comparent les registres. Rien n'est effacé : les
+anciennes comptent dans les autres statistiques d'écoute, et l'écran Écoute explique pourquoi la
+comparaison repart. Contrepartie : il faut de nouveau 30 réponses par registre.

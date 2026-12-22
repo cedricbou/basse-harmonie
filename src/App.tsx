@@ -49,6 +49,7 @@ import {
   addEarAnswer,
   browserStorage,
   canHear,
+  CURRENT_SOUND,
   DEFAULT_SETTINGS,
   earRegisters,
   loadEarLog,
@@ -228,6 +229,7 @@ export default function App() {
       ms: elapsedMs,
       source: earSource(config),
       lowNotes: (config.registers ?? ALL_REGISTERS).includes('low'),
+      sound: CURRENT_SOUND,
     })
     earLog.set(next)
     return saveEarLog(storage, next)

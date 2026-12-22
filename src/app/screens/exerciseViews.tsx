@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { useState, type ReactNode, type Ref } from 'react'
 import { Button } from '../../components/Button'
 import { Fretboard, type FretboardMarker } from '../../components/Fretboard'

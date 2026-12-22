@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { DIRECTION_LABELS, LEVEL_LABELS, type DirectionSetting, type LevelId } from '../core/levels'
 import type { Notation } from '../core/note'
 import { readObject, writeObject, type KeyValueStorage } from './storage'

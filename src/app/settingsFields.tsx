@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import type { BassSynth } from '../audio'
 import { Button } from '../components/Button'
 import { SegmentedControl } from '../components/SegmentedControl'

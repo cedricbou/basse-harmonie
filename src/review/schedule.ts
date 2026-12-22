@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import type { ExerciseId } from '../exercises'
 
 /** Days before the next review, for boxes 1 to 5. Box 0: missed, due the same day. */

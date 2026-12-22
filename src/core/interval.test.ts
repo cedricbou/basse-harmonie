@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { describe, expect, it, test } from 'vitest'
 import { getInterval, identifyInterval, INTERVALS, transpose, type Direction, type IntervalId } from './interval'
 import { diatonicIndex, toMidi } from './note'

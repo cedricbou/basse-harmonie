@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { INTERVALS, type Direction, type IntervalId } from '../core/interval'
 import { directionsFor, type DirectionSetting } from '../core/levels'
 import { EXERCISES, type ExerciseId, type ExerciseQuestion } from '../exercises'

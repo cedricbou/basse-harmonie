@@ -1,6 +1,7 @@
 {
   "name": "basse-harmonie",
   "private": true,
+  "license": "LGPL-3.0-or-later",
   "version": "0.1.0",
   "type": "module",
   "scripts": {
@@ -8,7 +9,9 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "licences": "node scripts/licences.ts",
+    "licences:update": "node scripts/licences.ts --write"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -24,6 +27,9 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
-    "vitest": "^5.1.2"
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2",
+    "workbox-core": "^7.4.1",
+    "workbox-precaching": "^7.4.1"
   }
 }

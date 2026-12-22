@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { asObject, readObject, removeKey, writeObject, type KeyValueStorage } from '../stats/storage'
 import { cardKey, cardPool } from './cards'
 import { LAST_BOX, type Cards, type CardState } from './schedule'

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { HIGHEST_MIDI, isInRange, LOWEST_MIDI, spellingsForMidi } from './fretboard'
 import { transpose, type Direction, type IntervalId } from './interval'
 import type { LevelId } from './levels'

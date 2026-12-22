@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import type { ReactNode } from 'react'
 import { Button } from './Button'
 import { ArrowIcon, CheckIcon, CrossIcon, ReplayIcon } from './icons'

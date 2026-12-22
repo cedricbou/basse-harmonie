@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import type { ReactNode } from 'react'
 
 function Icon({ children, className = 'size-5' }: { children: ReactNode; className?: string }) {

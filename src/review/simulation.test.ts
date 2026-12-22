@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { expect, test } from 'vitest'
 import type { DirectionSetting, LevelId } from '../core/levels'
 import { createRng } from '../session'

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 /**
  * Notes are modelled by spelling, never by MIDI number alone.
  * Every note handled by the engine is at SOUNDING pitch; see `toWritten`.

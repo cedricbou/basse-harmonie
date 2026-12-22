@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { expect, test } from 'vitest'
 import { BOARD_WIDTH, CELLS, moveOnBoard, scrollToFrets } from './fretboardLayout'
 

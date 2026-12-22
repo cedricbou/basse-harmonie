@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { diatonicIndex, fromDiatonicIndex, isAccidental, toMidi, type Note } from './note'
 
 export type IntervalId =

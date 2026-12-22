@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { expect, test } from 'vitest'
 import { n } from '../core/testUtils'
 import { toStaffNotes } from './staffNotes'

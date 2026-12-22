@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { OPEN_STRINGS, STRING_NUMBERS, type Position, type StringNumber } from '../core/fretboard'
 import { formatNote, type Notation } from '../core/note'

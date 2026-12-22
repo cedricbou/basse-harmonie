@@ -1,9 +1,12 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { useEffect, useState } from 'react'
 import { Button } from '../../components/Button'
 import { ArrowIcon, CheckIcon } from '../../components/icons'
 import { CHAPTERS, type ExerciseId } from '../../exercises'
 import { DAILY_TOTAL, dueCards, type Cards } from '../../review'
 import { canHear, currentStreak, localDateKey, localDay, type Stats } from '../../stats'
+import { applyUpdate, useUpdate } from '../../pwa/update'
 import { DirectionField, LevelField, type SettingsFieldsProps } from '../settingsFields'
 import { plural } from '../wording'
 
@@ -25,6 +28,24 @@ function useNow(): Date {
   return now
 }
 
+/** The new version also applies by itself the next time the app is opened. */
+function UpdateNotice() {
+  const update = useUpdate()
+  if (update === 'none') return null
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 rounded-lg bg-accent-soft px-4 py-1 text-sm md:col-span-2">
+      <p role="status" className="py-2">
+        {update === 'blocked'
+          ? 'Ferme les autres fenêtres de l’application pour la mettre à jour.'
+          : 'Nouvelle version disponible'}
+      </p>
+      <Button variant="ghost" className="-mx-4 px-4! underline" onClick={applyUpdate}>
+        {update === 'blocked' ? 'Réessayer' : 'Mettre à jour'}
+      </Button>
+    </div>
+  )
+}
+
 export function HomeScreen({ stats, cards, settings, onChange, onStartDaily, onStartFree }: HomeScreenProps) {
   const now = useNow()
   const today = stats.history.filter(({ date }) => date === localDateKey(now)).at(-1)
@@ -33,6 +54,7 @@ export function HomeScreen({ stats, cards, settings, onChange, onStartDaily, onS
   const due = dueCards({ ...settings, cards, today: localDay(now) }).filter(({ exercise }) => ear || exercise !== 'ear')
   return (
     <div className="grid gap-8 md:grid-cols-2 md:gap-x-10">
+      <UpdateNotice />
       <div className="grid content-start gap-8">
         <section className="grid gap-4 rounded-xl bg-surface p-5">
           <div>

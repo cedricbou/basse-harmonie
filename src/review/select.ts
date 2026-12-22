@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import type { Rng } from '../core/generator'
 import type { DirectionSetting, LevelId } from '../core/levels'
 import { earInterval, type Card, type ExerciseId } from '../exercises'

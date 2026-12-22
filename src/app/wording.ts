@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { positionToMidi, spellingsForPosition } from '../core/fretboard'
 import type { Question } from '../core/generator'
 import { getInterval, type Direction, type IntervalId } from '../core/interval'

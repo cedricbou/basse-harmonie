@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { questionsFor, type Question } from '../core/generator'
 import type { Direction } from '../core/interval'
 import { directionsFor, LEVEL_INTERVALS, type DirectionSetting, type LevelId } from '../core/levels'

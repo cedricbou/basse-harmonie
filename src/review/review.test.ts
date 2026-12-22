@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { afterEach, describe, expect, it, test, vi } from 'vitest'
 import { EXERCISES, questionsForCard, type Card } from '../exercises'
 import { createRng } from '../session'

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { FRET_COUNT, type Position, type StringNumber } from '../core/fretboard'
 
 /** Units are CSS pixels at the smallest size: no cell goes under 44. */

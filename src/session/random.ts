@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import type { Rng } from '../core/generator'
 
 /** Mulberry32: small seeded generator, so that session transitions stay pure. */

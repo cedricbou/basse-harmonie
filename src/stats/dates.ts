@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 /** Local calendar day, YYYY-MM-DD. Not toISOString, which would give the UTC day. */
 export function localDateKey(date: Date): string {
   const pad = (value: number, length: number) => String(value).padStart(length, '0')

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import type { Chapter, ExerciseId, ExerciseMeta } from './types'
 
 /** To add a chapter: extend ExerciseId, then list its exercises here. */

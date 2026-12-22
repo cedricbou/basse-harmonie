@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { ACCIDENTALS, formatNote, LETTERS, type Accidental, type Letter, type Notation } from '../core/note'
 import { Button } from './Button'
 import { SegmentedControl } from './SegmentedControl'

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { ACCIDENTALS, LETTERS, toMidi, type Note } from './note'
 
 /**

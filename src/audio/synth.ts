@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { toMidi, type Note } from '../core/note'
 import { midiToFrequency } from './pitch'
 

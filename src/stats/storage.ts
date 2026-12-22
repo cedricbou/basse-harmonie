@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 /** The part of the Web Storage API we need. Any method may throw. */
 export interface KeyValueStorage {
   getItem(key: string): string | null

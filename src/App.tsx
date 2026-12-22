@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { useEffect, useRef, useState } from 'react'
 import { Dialog } from './app/Dialog'
 import { screenFromHash, writeHash, type Screen } from './app/screen'
@@ -10,6 +12,7 @@ import { createBassSynth } from './audio'
 import { Button } from './components/Button'
 import type { Answer, ExerciseId } from './exercises'
 import { cardKey, cardOf, loadCards, resetCards, saveCards, type Cards } from './review'
+import { useUpdate } from './pwa/update'
 import {
   createSession,
   currentResult,
@@ -81,6 +84,8 @@ export default function App() {
   const listening = useRef({ id: 0, playing: false })
   /** When what is on screen last changed. */
   const changedAt = useRef(0)
+
+  const updating = useUpdate() === 'applying'
 
   const { volume, notation } = settings.value
   useEffect(() => synth.setVolume(volume), [volume])
@@ -264,6 +269,9 @@ export default function App() {
   }
 
   // --- Screens
+
+  // About to reload: no session must start now.
+  if (updating) return <p role="status" className="p-8 text-center">Mise à jour…</p>
 
   const current = session.value
   if (screen.value === 'seance' && current) {

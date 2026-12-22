@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 
 /** In-app modal: the browser handles focus, Escape and the backdrop. */

@@ -1,6 +1,9 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import type { BassSynth } from '../../audio'
 import { getInterval } from '../../core/interval'
 import { staffChoices } from '../../exercises'
+import { AboutSection, InstallSection } from '../About'
 import { DirectionField, DisplayAndSoundFields, LevelField, type SettingsFieldsProps } from '../settingsFields'
 
 export function SettingsScreen({ synth, ...fields }: SettingsFieldsProps & { synth: BassSynth }) {
@@ -15,6 +18,8 @@ export function SettingsScreen({ synth, ...fields }: SettingsFieldsProps & { syn
       </div>
       <DirectionField {...fields} />
       <DisplayAndSoundFields {...fields} synth={synth} />
+      <InstallSection />
+      <AboutSection />
     </div>
   )
 }

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
 import { n } from '../core/testUtils'
 import { createBassSynth, midiToFrequency } from '.'

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import type { Position } from '../core/fretboard'
 import type { Question } from '../core/generator'
 import type { Direction, IntervalId } from '../core/interval'

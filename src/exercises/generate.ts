@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { noteToPositions, type Position } from '../core/fretboard'
 import { pick, questionsFor, type Question, type Rng } from '../core/generator'
 import { INTERVALS } from '../core/interval'

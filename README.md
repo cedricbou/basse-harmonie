@@ -2,6 +2,9 @@
 
 Application web d'entraînement quotidien aux intervalles pour basse 5 cordes (B-E-A-D-G).
 
+**En ligne : <https://cedricbou.github.io/basse-harmonie/>**. L'application s'installe sur
+téléphone ou ordinateur et marche hors ligne après la première visite. Tout reste sur l'appareil.
+
 - **Session du jour** : 15 questions choisies par révision espacée, avec bilan et série de jours.
 - **Entraînement libre** : orthographe mentale, lecture en clé de fa, GPS manche, à l’oreille.
 - **Progrès** : cartes acquises et temps de réponse par exercice, taux d'erreur par intervalle et par sens, dernières sessions.
@@ -23,6 +26,8 @@ npm run dev
 | `npm run preview` | aperçu du build |
 | `npm test` | tests unitaires (une seule exécution) |
 | `npm run typecheck` | vérification des types |
+| `npm run licences` | échoue si une licence n'est pas autorisée ou si les notices sont périmées |
+| `npm run licences:update` | met à jour `THIRD_PARTY_NOTICES.txt` |
 
 ## Structure
 
@@ -33,6 +38,8 @@ npm run dev
 - `src/stats/` : statistiques, temps de réponse, série et réglages dans `localStorage`
 - `src/audio/` : synthé basse Web Audio
 - `src/components/` : portée, manche, sélecteurs. Démo : `npm run dev` puis `#gallery`
+- `src/pwa/` : service worker, mise à jour et installation
+- `scripts/licences.ts` : licences de ce que contient `dist/`
 - `src/app/` : écrans, navigation par hash et textes (`wording.ts`)
 - `src/App.tsx` : état de l'application, enregistrement des réponses et navigation
 
@@ -87,6 +94,21 @@ départ, et 4A et 5d n’en font qu’une. L’octave et la position sont retir�
 - `dist/` est statique, à chemins relatifs, et ne charge rien d'un autre site. Il faut un serveur
   HTTP : l'ouvrir en `file://` ne marche pas.
 
+## Hors ligne et mises à jour
+
+- `src/pwa/sw.ts` met toute l'application en cache, portée comprise (1,4 Mo). Il n'est enregistré
+  que dans le build de production.
+- Une nouvelle version se télécharge en arrière-plan et s'applique quand toutes les fenêtres ont été
+  fermées, ou par « Mettre à jour » sur l'accueil. Elle ne recharge jamais la page d'elle-même.
+- Sans service worker (cadre isolé, navigateur ancien), l'application marche en ligne.
+
+## Livraison
+
+`.github/workflows/ci.yml` vérifie les licences, les types, les tests et le build sur chaque pull
+request. Sur `main`, il publie ensuite `dist/` sur GitHub Pages. Il faut une fois pour toutes choisir
+« GitHub Actions » comme source dans Settings > Pages. Chaque version publiée affiche son commit dans
+Réglages > À propos.
+
 ## Conventions
 
 **Son réel et écriture.** La basse s'écrit une octave au-dessus du son réel. Tout le moteur
@@ -99,3 +121,15 @@ comme C4, et C♭4 comme B3.
 
 **Orthographe.** Do + 3m donne Mi♭, jamais Ré♯. Si la note exacte demande plus d'une double
 altération, `transpose` renvoie `null` : le moteur ne la réécrit jamais autrement.
+
+## Licence
+
+© 2026 cedricbou. Logiciel libre sous licence GNU LGPL, version 3 ou ultérieure
+(`LGPL-3.0-or-later`), sans garantie : voir [COPYING.LESSER](COPYING.LESSER), qui complète
+[COPYING](COPYING) (GNU GPL v3).
+
+Les composants tiers distribués avec l'application gardent leur licence (MIT, ISC, et SIL OFL pour
+les polices Bravura et Academico) : voir [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+
+Toute contribution est proposée sous la même licence, `LGPL-3.0-or-later`. Un nouveau fichier source
+commence par les deux lignes `SPDX` des autres fichiers.

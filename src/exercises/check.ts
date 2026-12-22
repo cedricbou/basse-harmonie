@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 cedricbou
+// SPDX-License-Identifier: LGPL-3.0-or-later
 import { positionToMidi } from '../core/fretboard'
 import { getInterval, type IntervalId } from '../core/interval'
 import { LEVEL_INTERVALS, type LevelId } from '../core/levels'

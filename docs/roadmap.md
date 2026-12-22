@@ -9,18 +9,12 @@
 - **PWA** : installation, hors ligne, licences, publication automatique.
 - **Écoute et leçons** : comparaison par registre, confusions, pratique ciblée ; première leçon,
   « Reconnaître les intervalles à l'oreille », en 14 étapes et dans les deux sens.
-
 - **Son « Rond »** : grave moins sombre, notes d'un intervalle séparées, limiteur hors de cause. La
   comparaison des registres repart avec les réponses données à ce son. L'étude du timbre est close, voir
   [décisions](decisions.md). Les autres prototypes, `balanced` et `bright`, restent sur la branche
   `claude/timbre`.
-
-## En cours
-
-- **Oreille relative**, sur la branche `claude/oreille-fonctionnelle` : reconnaître les degrés sur un
-  bourdon, et chanter une note avant de la vérifier (voir
-  [architecture](architecture.md#oreille-relative--le-socle-commun)). Les deux exercices et les réglages du bourdon
-  sont prêts et montrés. Reste l'essai par le propriétaire, puis son accord pour publier.
+- **Oreille relative** : reconnaître les degrés sur un bourdon, et chanter une note avant de la vérifier
+  (voir [architecture](architecture.md#oreille-relative--le-socle-commun)). Essayée puis validée par le propriétaire.
 
 ## Candidats
 

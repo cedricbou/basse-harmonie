@@ -37,7 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   volume: 0.7,
   lowNotes: true,
-  droneVolume: 0.8,
+  droneVolume: 0.9,
   droneRegister: 'low',
   droneTimbre: DEFAULT_DRONE_TIMBRE,
 }

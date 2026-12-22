@@ -185,7 +185,7 @@ describe('V1 data', () => {
     expect(loaded).toEqual({ ...JSON.parse(V1_STATS), times: {} })
     // The low notes are on unless turned off.
     expect({ ...loadSettings(storage), version: 1 }).toEqual({
-      ...JSON.parse(V1_SETTINGS), lowNotes: true, droneVolume: 0.8, droneRegister: 'low', droneTimbre: 'cello',
+      ...JSON.parse(V1_SETTINGS), lowNotes: true, droneVolume: 0.9, droneRegister: 'low', droneTimbre: 'cello',
     })
     const now = new Date(2026, 11, 22, 9)
     expect(currentStreak(loaded, now)).toBe(2)
@@ -233,7 +233,7 @@ describe('settings', () => {
     const text = '{"level":"N2","direction":"desc","notation":"anglo","sound":true,"volume":0.45,"lowNotes":false,"version":1}'
     const { version: _, ...old } = JSON.parse(text)
     expect(loadSettings(memoryStorage({ [SETTINGS_KEY]: text }))).toEqual({
-      ...old, droneVolume: 0.8, droneRegister: 'low', droneTimbre: 'cello',
+      ...old, droneVolume: 0.9, droneRegister: 'low', droneTimbre: 'cello',
     })
   })
 

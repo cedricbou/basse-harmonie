@@ -19,6 +19,8 @@ const DOUBLE_TAP = 300
 /** Seconds from one note to the next. */
 const PHRASE_PACE = 0.55
 const COMPARE_PACE = 0.9
+/** Seconds the target is held, to compare it with a voice holding its own note. */
+const HOLD = 3
 
 export interface UseSingingOptions {
   data: SingingData
@@ -83,7 +85,7 @@ export function useSinging({ data, onUpdate, settings, synth }: UseSingingOption
       const low = tonicIn(config.range, config.scale, config.tonic)
       steps = installationPhrase(config.scale).map((id) => degreeNote({ ...low, octave: low.octave - 1 }, id))
     }
-    if ((await melody.play(steps, PHRASE_PACE)) && latest.current) set(toImagine(latest.current, turn))
+    if ((await melody.play(steps, { pace: PHRASE_PACE })) && latest.current) set(toImagine(latest.current, turn))
   }
 
   function start(config: SingingConfig) {
@@ -102,7 +104,8 @@ export function useSinging({ data, onUpdate, settings, synth }: UseSingingOption
     if (next.phase === 'reference') void introduce(next)
   }
 
-  const play = (...steps: MelodyStep[]) => void melody.play(steps, COMPARE_PACE)
+  /** Ends on the target. */
+  const compare = (...steps: MelodyStep[]) => void melody.play(steps, { pace: COMPARE_PACE, hold: HOLD })
 
   return {
     state,
@@ -121,17 +124,17 @@ export function useSinging({ data, onUpdate, settings, synth }: UseSingingOption
       const next = hearAgain(state)
       set(next)
       if (next.phase === 'reference') void introduce(next)
-      else play(next.question.reference)
+      else void melody.play([next.question.reference])
     },
     check() {
       const next = change(check)
       if (!next) return
-      play(next.question.target)
+      compare(next.question.target)
       if (!data.hinted) onUpdate((saved) => ({ ...saved, hinted: true }))
     },
-    playTarget: () => state && play(state.question.target),
-    playBoth: () => state && play(state.question.reference, state.question.target),
-    playTogether: () => state && play([state.question.reference, state.question.target]),
+    playTarget: () => state && compare(state.question.target),
+    playBoth: () => state && compare(state.question.reference, state.question.target),
+    playTogether: () => state && compare([state.question.reference, state.question.target]),
     assess(given: Assessment) {
       const before = state?.assessment
       const next = change((now) => assess(now, given))

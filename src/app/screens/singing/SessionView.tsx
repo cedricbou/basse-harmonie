@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BassSynth } from '../../../audio'
 import { Button } from '../../../components/Button'
+import { ArrowIcon } from '../../../components/icons'
 import { TONICS } from '../../../core/degree'
 import { ASSESSMENTS, type SingingState } from '../../../singing'
 import {
@@ -86,7 +87,10 @@ export function SessionView({ singing, state, hint, settings, onChange, synth, o
             <Button variant="secondary" className="px-2! leading-tight" disabled={!assessment} onClick={singing.retry}>
               Recommencer cette question
             </Button>
-            <Button disabled={!assessment} onClick={singing.next}>Suivante</Button>
+            <Button disabled={!assessment} onClick={singing.next}>
+              Suivante
+              <ArrowIcon />
+            </Button>
           </div>
           {results.length >= ENOUGH && (
             <p className="text-sm text-muted">Déjà {results.length} questions : tu peux t’arrêter là pour aujourd’hui.</p>
@@ -129,7 +133,7 @@ export function SessionView({ singing, state, hint, settings, onChange, synth, o
       {showSound && (
         <Dialog title="Son" onClose={() => setShowSound(false)}>
           {isDegrees ? (
-            <DroneControls synth={synth} tonic={TONICS[config.scale][config.tonic]!} settings={settings} onChange={onChange} />
+            <DroneControls synth={synth} tonic={TONICS[config.scale][config.tonic]!} settings={settings} onChange={onChange} button={false} />
           ) : (
             // Silent notes would turn the whole exercise off.
             <VolumeField label="Volume des notes" value={settings.volume} min={0.05} onChange={(volume) => onChange({ volume })} />

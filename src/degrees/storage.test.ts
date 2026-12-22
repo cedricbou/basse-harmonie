@@ -15,8 +15,8 @@ function memoryStorage(text?: string) {
   return { storage, items }
 }
 
-it('round-trips, then forgets', () => {
-  const { storage, items } = memoryStorage()
+it('round-trips, then forgets the results only', () => {
+  const { storage } = memoryStorage()
   const stage = { mode: 'minor', level: 'N3' } as const
   const chosen: DegreesData = { ...EMPTY_DEGREES, ...stage, tonic: 6, autoResolve: false, toldInnerTonic: true }
   expect(hasDegreesResults(chosen)).toBe(false)
@@ -24,8 +24,9 @@ it('round-trips, then forgets', () => {
   expect(hasDegreesResults(data)).toBe(true)
   expect(saveDegrees(storage, data)).toBe(true)
   expect(loadDegrees(storage)).toEqual(data)
-  expect(resetDegrees(storage)).toEqual(EMPTY_DEGREES)
-  expect(items.size).toBe(0)
+  const kept = { ...data, results: {} }
+  expect(resetDegrees(storage, data)).toEqual(kept)
+  expect(loadDegrees(storage)).toEqual(kept)
 })
 
 it('replaces only what is invalid', () => {
@@ -85,6 +86,6 @@ it('survives a blocked storage', () => {
   for (const storage of [null, { getItem: fail, setItem: fail, removeItem: fail }]) {
     expect(loadDegrees(storage)).toEqual(EMPTY_DEGREES)
     expect(saveDegrees(storage, EMPTY_DEGREES)).toBe(false)
-    expect(resetDegrees(storage)).toEqual(EMPTY_DEGREES)
+    expect(resetDegrees(storage, EMPTY_DEGREES)).toEqual(EMPTY_DEGREES)
   }
 })

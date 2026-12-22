@@ -101,7 +101,11 @@ export function saveDegrees(storage: KeyValueStorage | null, data: DegreesData):
   return writeObject(storage, DEGREES_KEY, { ...data, results, version: DEGREES_VERSION })
 }
 
-export function resetDegrees(storage: KeyValueStorage | null): DegreesData {
+/** Erases the results, not the last choices. */
+export function resetDegrees(storage: KeyValueStorage | null, data: DegreesData): DegreesData {
+  const kept = { ...data, results: {} }
+  // First, in case nothing can be written any more.
   removeKey(storage, DEGREES_KEY)
-  return EMPTY_DEGREES
+  saveDegrees(storage, kept)
+  return kept
 }

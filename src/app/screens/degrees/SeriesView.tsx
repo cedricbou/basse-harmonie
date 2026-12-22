@@ -5,13 +5,14 @@ import type { BassSynth } from '../../../audio'
 import { Button } from '../../../components/Button'
 import { ArrowIcon, CheckIcon, CrossIcon, ReplayIcon } from '../../../components/icons'
 import { ProgressBar } from '../../../components/ProgressBar'
-import { choiceLabel, degreeChoice, droneNote, getDegree, installationPhrase, levelChoices, TONICS } from '../../../core/degree'
-import { formatNote, toMidi } from '../../../core/note'
+import { choiceLabel, degreeChoice, getDegree, installationPhrase, levelChoices, TONICS } from '../../../core/degree'
+import { formatNote } from '../../../core/note'
 import { isAnswered, isRight, type DegreesData } from '../../../degrees'
 import { choiceSpoken, givenAnswer, keyName, verdict } from '../../../degrees/wording'
 import type { Settings } from '../../../stats'
+import { DroneButton } from '../../DroneControls'
 import { VolumeField } from '../../settingsFields'
-import { DegreePath, DroneToggle, ResolveField, type Update } from './parts'
+import { DegreePath, ResolveField, type Update } from './parts'
 import type { DegreePlayer } from './useDegreePath'
 import type { Run, SeriesControls } from './useSeries'
 
@@ -167,9 +168,12 @@ export function SeriesView({ run, controls, player, data, onUpdate, settings, on
         )}
       </div>
 
-      <DroneToggle synth={synth} tonic={toMidi(droneNote(TONICS[mode][tonic]!, settings.droneRegister))} />
-      <details className="rounded-xl bg-surface">
-        <summary className="flex min-h-11 cursor-pointer items-center px-4 font-medium">Volumes et résolution</summary>
+      <DroneButton synth={synth} tonic={TONICS[mode][tonic]!} settings={settings} />
+      <details className="group rounded-xl bg-surface">
+        <summary className="flex min-h-11 cursor-pointer items-center justify-between px-4 font-medium">
+          Volumes et résolution
+          <ArrowIcon className="size-5 rotate-90 text-accent group-open:-rotate-90" />
+        </summary>
         <div className="grid gap-4 p-4 pt-2">
           <VolumeField label="Volume du bourdon" value={settings.droneVolume} onChange={(droneVolume) => onChange({ droneVolume })} />
           <VolumeField label="Volume des notes" value={settings.volume} min={0.05} onChange={(volume) => onChange({ volume })} />

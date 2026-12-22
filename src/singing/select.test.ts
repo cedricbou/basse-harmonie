@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import { expect, it } from 'vitest'
 import { createRng } from '../session/random'
-import { intervalItems, itemKey, type SingingItem } from './items'
+import { degreeItems, intervalItems, itemKey, type SingingItem } from './items'
 import { pickItem, weightOf, type Assessment } from './select'
 
 const items = intervalItems('N1', 'asc')
@@ -22,7 +22,20 @@ function draw(last: Partial<Record<string, Assessment>>, count = 40_000) {
 }
 
 it('weighs the last self-assessment, an unseen item slightly more than a right one', () => {
-  expect((['again', 'near', 'right', undefined] as const).map(weightOf)).toEqual([4, 2, 1, 1.5])
+  expect((['again', 'near', 'right', undefined] as const).map((last) => weightOf(third, last))).toEqual([4, 2, 1, 1.5])
+})
+
+it('asks less often for the degree 1, which the drone gives away', () => {
+  const degrees = degreeItems('major', 'N1')
+  const rng = createRng(5)
+  let previous: SingingItem | null = null
+  let tonics = 0
+  for (let i = 0; i < 10_000; i++) {
+    previous = pickItem(degrees, () => undefined, previous, rng)
+    if (itemKey(previous) === 'd:major:1') tonics++
+  }
+  expect(tonics / 10_000).toBeGreaterThan(0.1)
+  expect(tonics / 10_000).toBeLessThan(0.2)
 })
 
 it('brings back what is to work on, and never the same item twice in a row', () => {

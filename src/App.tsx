@@ -146,10 +146,12 @@ export default function App() {
 
   const updating = useUpdate() === 'applying'
 
-  const { volume, droneVolume, droneTimbre, notation } = settings.value
+  const { sound, volume, droneVolume, droneTimbre, notation } = settings.value
   useEffect(() => synth.setVolume(volume), [volume])
   useEffect(() => synth.drone.setVolume(droneVolume), [droneVolume])
   useEffect(() => synth.drone.setTimbre(droneTimbre), [droneTimbre])
+  // Also when another tab turns it off.
+  useEffect(() => void (sound || synth.stop()), [sound])
 
   // --- Navigation
 
@@ -214,7 +216,6 @@ export default function App() {
 
   function changeSettings(patch: Partial<Settings>) {
     settings.set({ ...settings.ref.current, ...patch })
-    if (patch.sound === false) synth.stop()
     setCanSave(saveSettings(storage, settings.ref.current))
   }
 
@@ -262,8 +263,8 @@ export default function App() {
     cards.set(resetCards(storage))
     earLog.set(resetEarLog(storage))
     lessons.set(resetLessons(storage))
-    degrees.set(resetDegrees(storage))
-    singing.set(resetSinging(storage))
+    degrees.set(resetDegrees(storage, degrees.ref.current))
+    singing.set(resetSinging(storage, singing.ref.current))
   }
 
   // --- Session. Side effects belong to these handlers, never to React effects.

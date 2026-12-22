@@ -127,3 +127,25 @@ note au même réglage : pour l'entendre davantage, on baisse les notes. Mesures
 Après écoute, le propriétaire a choisi **Violoncelle, en registre grave, par défaut**. Les deux autres sons,
 Pad doux et Orgue feutré, restent au choix dans les réglages, de force égale. Leurs identifiants
 enregistrés (`cello`, `pad`, `organ`) ne changent plus.
+
+## 2026-12-22 : des séries courtes, sans rien verrouiller
+
+Une série de degrés a 15 questions dans une seule tonalité, pour que le 1 s'installe. Une tonalité est réussie à
+12 sur 15, un niveau avec trois tonalités : on reconnaît alors le degré, pas une hauteur apprise. Le niveau
+suivant est proposé, jamais imposé.
+
+Au chant, rien n'écoute le micro : on se juge soi-même, sur le premier essai seulement. Ce n'est donc pas un
+score. Un élément « à retravailler » a quatre fois plus de chances d'être tiré qu'un élément juste.
+
+## 2026-12-22 : le degré 1 se chante, mais plus rarement
+
+Le bourdon donne la réponse. Le garder sert à s'accorder sur la tonique ; l'exclure du seul niveau 1 aurait
+demandé une règle de plus. Son poids au tirage est donc divisé par quatre à tous les niveaux : environ une
+question sur six au niveau 1.
+
+## 2026-12-22 : la note à vérifier est tenue
+
+Le son de basse s'éteint comme une corde pincée : après 3 s, il ne reste rien à comparer avec une voix tenue. La
+cible du chant dure donc 3 s et ne perd que 2 dB (`hold`, `src/audio/synth.ts`). Son attaque est un peu plus
+douce, pour que deux notes et le bourdon restent sous 0,7. Tous les autres sons sont inchangés, donc
+`CURRENT_SOUND` aussi.

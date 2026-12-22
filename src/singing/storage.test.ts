@@ -21,8 +21,8 @@ const load = (data: object) => loadSinging(memoryStorage(JSON.stringify({ versio
 const fifth = itemOfKey('i:5J:asc')!
 const third = itemOfKey('d:minor:b3')!
 
-it('round-trips, then forgets', () => {
-  const { storage, items } = memoryStorage()
+it('round-trips, then forgets the results only', () => {
+  const { storage } = memoryStorage()
   const data: SingingData = recordAssessment(
     {
       level: 'N3', mode: 'intervals', direction: 'mixed', degreeLevel: 'N2', scale: 'minor', tonic: 9,
@@ -32,8 +32,9 @@ it('round-trips, then forgets', () => {
   )
   expect(saveSinging(storage, data)).toBe(true)
   expect(loadSinging(storage)).toEqual(data)
-  expect(resetSinging(storage)).toEqual(EMPTY_SINGING)
-  expect(items.size).toBe(0)
+  const kept = { ...data, results: {} }
+  expect(resetSinging(storage, data)).toEqual(kept)
+  expect(loadSinging(storage)).toEqual(kept)
 })
 
 it('reads what was written before the exercise existed', () => {
@@ -94,6 +95,6 @@ it('survives a blocked storage', () => {
   for (const storage of [null, { getItem: fail, setItem: fail, removeItem: fail }]) {
     expect(loadSinging(storage)).toEqual(EMPTY_SINGING)
     expect(saveSinging(storage, EMPTY_SINGING)).toBe(false)
-    expect(resetSinging(storage)).toEqual(EMPTY_SINGING)
+    expect(resetSinging(storage, EMPTY_SINGING)).toEqual(EMPTY_SINGING)
   }
 })

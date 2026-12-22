@@ -5,16 +5,17 @@ import type { BassSynth } from '../../audio'
 import { Button } from '../../components/Button'
 import { ArrowIcon } from '../../components/icons'
 import { SegmentedControl } from '../../components/SegmentedControl'
-import { droneNote, TONICS } from '../../core/degree'
+import { TONICS } from '../../core/degree'
 import {
   isFinished, isStagePassed, KEYS_TO_PASS, nextStage, passedTonics, resultsOf, SERIES_LENGTH, type DegreesData, type SeriesConfig,
 } from '../../degrees'
 import { DESCRIPTION, keyName, PASS_RULE, stageName, TITLE } from '../../degrees/wording'
 import type { Settings } from '../../stats'
 import { DroneControls } from '../DroneControls'
+import { SoundOff } from '../relativeEarFields'
 import { DegreesProgress } from './degrees/DegreesProgress'
 import { Explore } from './degrees/Explore'
-import { KeyFields, Panel, ResolveField } from './degrees/parts'
+import { KeyFields, ResolveField } from './degrees/parts'
 import { SeriesResult } from './degrees/SeriesResult'
 import { SeriesView } from './degrees/SeriesView'
 import { useDegreePath } from './degrees/useDegreePath'
@@ -101,23 +102,22 @@ export function DegreesScreen({ data, onUpdate, settings, onChange, synth, canHe
         value={tab}
         onChange={(value) => {
           player.stop()
-          // Nothing there could stop it.
-          if (value === 'progress') synth.drone.stop()
+          // Only the first part has a button to stop it. A series starts it again.
+          if (value !== 'explore') synth.drone.stop()
           setTab(value)
         }}
       />
       {!canHear && tab !== 'progress' ? (
-        <Panel>
-          <p>Le son est coupé. Cet exercice se fait à l’oreille : il lui faut le son.</p>
-          <Button onClick={onTurnSoundOn}>Activer le son</Button>
-        </Panel>
+        <SoundOff onTurnSoundOn={onTurnSoundOn} />
       ) : (
         <>
           {player.blocked && (
-            <Panel><p role="alert">Le son n’a pas démarré. Touche de nouveau le bouton pour réessayer.</p></Panel>
+            <p role="alert" className="rounded-lg bg-accent-soft p-4">
+              Le son n’a pas démarré. Touche de nouveau le bouton pour réessayer.
+            </p>
           )}
           {tab === 'explore' && (
-            <Explore data={data} synth={synth} player={player} drone={droneNote(tonic, settings.droneRegister)} />
+            <Explore data={data} synth={synth} player={player} tonic={tonic} settings={settings} />
           )}
           {tab === 'quiz' && (
             <section className="grid gap-3 rounded-xl bg-surface p-4">
@@ -147,6 +147,7 @@ export function DegreesScreen({ data, onUpdate, settings, onChange, synth, canHe
               <DroneControls
                 synth={synth}
                 tonic={tonic}
+                button={false}
                 settings={settings}
                 onChange={(patch) => (patch.droneRegister ? cutting(onChange)(patch) : onChange(patch))}
               />

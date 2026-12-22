@@ -337,7 +337,7 @@ async function drone({ page }: Visit) {
     await button(page, 'Lancer le bourdon').click()
     const tonic = async () => {
       const notes: [number, number][] = await page.evaluate(() => (globalThis as Any).heard)
-      return Math.round(69 + 12 * Math.log2(Math.min(...notes.map(([f]) => f)) / 440))
+      return midiOf(Math.min(...notes.map(([f]) => f)))
     }
     const low = await tonic()
     assert(low >= 36 && low <= 47, `bourdon grave : MIDI ${low}`)
@@ -359,6 +359,112 @@ async function drone({ page }: Visit) {
     assert((await saved(page, 'settings')).droneRegister === 'mid', 'hauteur du bourdon non enregistrée')
     await page.evaluate(() => localStorage.clear())
   }
+}
+
+const midiOf = (frequency: number) => Math.round(69 + 12 * Math.log2(frequency / 440))
+
+/** The single note played since `forget`, or the lowest one. */
+async function lowestHeard(page: Any): Promise<number> {
+  await page.waitForFunction(() => (globalThis as Any).heard.length > 0)
+  return midiOf(Math.min(...(await page.evaluate(() => (globalThis as Any).heard)).map(([f]: number[]) => f)))
+}
+
+/** Back from inside an exercise: home, silent, and nothing lost. */
+async function goBack(page: Any) {
+  await page.goBack()
+  await page.getByRole('heading', { name: 'Session du jour' }).waitFor()
+  await page.waitForFunction(() => (globalThis as Any).sounding() === 0)
+}
+
+async function degrees({ page }: Visit) {
+  const NAMES: Record<number, string> = { 0: '1 ou 8', 2: '2', 3: '3 bémol', 5: '4', 7: '5', 8: '6 bémol', 10: '7 bémol' }
+  await page.goto(appUrl)
+  await button(page, /^Oreille fonctionnelle/).click()
+  await page.getByRole('radio', { name: 'Quiz' }).check()
+  await page.getByRole('radio', { name: 'Mineur' }).check()
+  await page.getByRole('radio', { name: 'Niveau 2' }).check()
+  await page.getByLabel('Tonalité').selectOption({ label: 'Fa♯' })
+  await checkLayout(page, 'quiz de degrés')
+
+  const choices = page.getByRole('group', { name: 'Degrés' }).getByRole('button')
+  const begin = async (name: string) => {
+    await forget(page)
+    await button(page, name).click()
+    const tonic = await lowestHeard(page)
+    assert(tonic === 42, `bourdon de Fa♯ : MIDI ${tonic}`)
+    await page.waitForTimeout(330)
+    await forget(page)
+    await button(page, 'Commencer').click()
+  }
+  const reply = async (rightly: boolean) => {
+    await page.locator('[role=group][aria-label=Degrés] button:enabled').first().waitFor()
+    assert((await page.locator('[data-lit], [data-testid=name]').count()) === 0, 'la réponse se voit avant de répondre')
+    const name = NAMES[mod((await lowestHeard(page)) - 42, 12)]
+    assert(name, 'degré joué hors de la gamme mineure')
+    const names: string[] = await choices.evaluateAll((all: HTMLElement[]) => all.map((one) => one.getAttribute('aria-label')))
+    await page.waitForTimeout(330)
+    await choices.nth(names.findIndex((other) => (other === name) === rightly)).click()
+    await page.getByRole('status').filter({ hasText: rightly ? /^Oui, c’était/ : /^C’était/ }).waitFor()
+  }
+  await begin('Commencer la série')
+  for (let i = 0; i < 15; i++) {
+    await reply(i !== 3 && i !== 7)
+    if (i === 3) await checkLayout(page, 'série de degrés')
+    await next(page)
+  }
+  const score: string = await page.getByTestId('score').innerText()
+  assert(score.startsWith('13'), `série de degrés : score affiché ${score}`)
+  await checkLayout(page, 'bilan des degrés')
+  await begin('Refaire en Fa♯')
+  await reply(true)
+  await goBack(page)
+  const { answers, best } = (await saved(page, 'degrees')).results['minor/N2']
+  assert(answers.length === 16 && best[6] === 13, `degrés enregistrés : ${answers.length} réponses, ${JSON.stringify(best)}`)
+  assert((await saved(page, 'stats')) === null && (await saved(page, 'ear')) === null, 'les degrés ne comptent pas ailleurs')
+}
+
+async function singing({ page }: Visit) {
+  const SEMITONES: Record<string, number> = { 1: 0, 3: 4, 5: 7 }
+  await page.goto(appUrl)
+  await button(page, /^Chanter avant de vérifier/).click()
+  await page.getByRole('radio', { name: 'Voix grave' }).check()
+  await checkLayout(page, 'tessiture')
+  await button(page, 'C’est bon').click()
+  await forget(page)
+  await button(page, 'Commencer').click()
+  const tonic = await lowestHeard(page)
+  await page.waitForTimeout(330)
+  await button(page, 'Passer').click()
+  const check = async () => {
+    await page.waitForTimeout(330)
+    await button(page, 'Chanter tout de suite').click()
+    await page.waitForTimeout(330)
+    assert((await page.getByText('c’est').count()) === 0, 'la note se voit avant de vérifier')
+    await forget(page)
+    await button(page, 'Vérifier').click()
+    const degree = /degré (\d)$/.exec(await page.locator('h1').innerText())![1]!
+    const target = await lowestHeard(page)
+    assert(mod(target - tonic, 12) === SEMITONES[degree], `degré ${degree} : MIDI ${target} sur ${tonic}`)
+    assert(target >= 43 && target <= 62, `cible hors de la tessiture : MIDI ${target}`)
+    return degree
+  }
+  const degree = await check()
+  await page.waitForTimeout(330)
+  await button(page, 'À retravailler').click()
+  await checkLayout(page, 'note vérifiée')
+  await page.waitForTimeout(330)
+  await button(page, 'Recommencer cette question').click()
+  assert((await check()) === degree, 'une autre question à la place du nouvel essai')
+  await page.waitForTimeout(330)
+  await button(page, 'Suivante').click()
+  await page.getByText('Question 2').waitFor()
+  await button(page, 'Terminer').click()
+  await button(page, 'Travailler seulement ça').waitFor()
+  await checkLayout(page, 'bilan du chant')
+  await goBack(page)
+  const { results, range } = await saved(page, 'singing')
+  assert(JSON.stringify(results) === JSON.stringify({ [`d:major:${degree}`]: ['again', 0, 0, 1] }), `chant enregistré : ${JSON.stringify(results)}`)
+  assert(range.low === 43, 'tessiture non enregistrée')
 }
 
 async function offline({ page, context }: Visit) {
@@ -438,6 +544,8 @@ const scenarios: [string, () => Promise<void>][] = [
   ['les quatre exercices, justes et faux', () => visit(exercises)],
   ['une étape de leçon jusqu’au quiz', () => visit(lesson)],
   ['le bourdon', () => visit(drone)],
+  ['une série de degrés, puis Retour', () => visit(degrees)],
+  ['une question chantée, puis Retour', () => visit(singing)],
   ['rechargement hors connexion', () => visit(offline)],
   ['stockage bloqué', () => visit(noStorage, { init: blockStorage })],
   ['cadre isolé (sandbox)', () => visit(sandbox)],

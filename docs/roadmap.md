@@ -18,13 +18,14 @@
 ## En cours
 
 - **Oreille relative**, sur la branche `claude/oreille-fonctionnelle` : reconnaître les degrés sur un
-  bourdon, et chanter une note avant de la vérifier. Le socle est prêt (voir
-  [architecture](architecture.md#oreille-relative--le-socle-commun)), les deux exercices restent à faire et
-  l'accueil ne les montre pas. Les réglages du bourdon non plus ne sont
-  pas encore montrés.
+  bourdon, et chanter une note avant de la vérifier (voir
+  [architecture](architecture.md#oreille-relative--le-socle-commun)). Les deux exercices et les réglages du bourdon
+  sont prêts et montrés. Reste l'essai par le propriétaire, puis son accord pour publier.
 
 ## Candidats
 
+- **Trouve la basse** : un court accompagnement joue, on trouve la note de basse et son degré. Le prolongement
+  naturel des deux exercices d'oreille relative pour un bassiste.
 - Renversements d'intervalles.
 - Triades.
 - Questions inversées : donner l'arrivée, trouver le départ ou l'intervalle.

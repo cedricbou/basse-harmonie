@@ -38,8 +38,8 @@ Tout est dans `localStorage`, sous sept clés indépendantes, chacune avec `vers
 | `basse-harmonie:cards` | `[boîte, jour]` par carte | `src/review/storage.ts` |
 | `basse-harmonie:ear` | 1000 dernières réponses à l'oreille, avec la version du son | `src/stats/earLog.ts` |
 | `basse-harmonie:lessons` | sens choisi, meilleur score par étape et par sens | `src/lessons/progress.ts` |
-| `basse-harmonie:degrees` | oreille fonctionnelle : derniers choix | `src/degrees/storage.ts` |
-| `basse-harmonie:singing` | chanter avant de vérifier : dernier choix | `src/singing/storage.ts` |
+| `basse-harmonie:degrees` | oreille fonctionnelle : derniers choix ; par mode et niveau, 300 dernières réponses et meilleur score par tonalité | `src/degrees/storage.ts` |
+| `basse-harmonie:singing` | chanter avant de vérifier : derniers choix, tessiture ; par élément, dernier ressenti et nombre de chaque | `src/singing/storage.ts` |
 
 - Une version inconnue donne des données vides, que la réponse suivante écrase. Augmenter `version`
   sans relire l'ancienne efface donc tout : préfère un champ facultatif, comme `times` ou `lowNotes`.
@@ -65,8 +65,7 @@ masquée, coupe tout.
 ## Oreille relative : le socle commun
 
 Deux exercices, « Oreille fonctionnelle » (`degrees`) et « Chanter avant de vérifier » (`singing`),
-partagent ce socle. Ils s'ouvrent par `#degres` et `#chant` ; l'accueil ne les montre qu'avec
-`SHOW_RELATIVE_EAR` (`src/app/features.ts`).
+partagent ce socle. Ils s'ouvrent depuis l'accueil, ou par `#degres` et `#chant`.
 
 - **`src/core/degree.ts`** : identifiants enregistrés (`1 b2 2 b3 3 4 #4 5 b6 6 b7 7 8`), comptés depuis la
   gamme majeure même en mineur. `levelDegrees` est ce qu'on joue, `levelChoices` ce qu'on propose (1 et 8 n'y
@@ -75,11 +74,13 @@ partagent ce socle. Ils s'ouvrent par `#degres` et `#chant` ; l'accueil ne les m
   `resolution` et `installationPhrase` sont des suites de degrés.
 - **`synth.drone`** : `start(midi)`, qui rejoint aussi une autre tonique en fondu, `stop`, `setVolume`, `setTimbre`, et
   `getState`/`subscribe`. `App.tsx` y applique le volume et le son réglés : un exercice n'a pas à s'en occuper. L'état (`off`, `starting`, `playing`, `blocked`) dit ce qui sonne vraiment.
-- **`synth.playMelody(étapes, { onStep, pace })`** : une étape est une note ou plusieurs ensemble. `onStep` est
-  appelé quand l'oreille reçoit l'étape, retard du casque compris si le navigateur le donne.
-- **Dans l'interface** : `DroneControls` (lecture, hauteur, volumes), `DroneSettings` (la section des
-  réglages, derrière `SHOW_RELATIVE_EAR` aussi ; la hauteur et le volume sont le même réglage), `useDrone`, et `useMelody` (étape
-  entendue, son bloqué, lecture coupée).
+- **`synth.playMelody(étapes, { onStep, pace, hold })`** : une étape est une note ou plusieurs ensemble. `onStep` est
+  appelé quand l'oreille reçoit l'étape, retard du casque compris si le navigateur le donne. `hold` tient la
+  dernière étape, en secondes, sans qu'elle s'éteigne : c'est la cible à comparer avec sa voix.
+- **Dans l'interface** : `DroneControls` (lecture, hauteur, volumes ; `button={false}` quand l'écran lance déjà le
+  bourdon), `DroneButton` seul, `DroneSettings` (la section des réglages ; la hauteur et le volume sont le même
+  réglage), `useDrone`, et `useMelody` (étape entendue, son bloqué, lecture coupée). `relativeEarFields.tsx` : niveau,
+  mode, tonalité, dans cet ordre sur les deux écrans, et le message quand le son est coupé.
 
 Règles :
 
@@ -92,6 +93,10 @@ Règles :
 - Rien n'est écrit dans `ear`, `cards` ni `stats` : ces réponses ne mesurent pas la même chose.
 - Les notes montent jusqu'à Si5, hors du manche : jamais `isInRange`, ni position.
 - `DroneControls` reste sur les deux écrans : `npm run smoke` s'en sert.
+- Une série n'a pas d'adresse à elle : Retour ramène à l'accueil. On enregistre donc chaque réponse aussitôt donnée,
+  et la série de degrés dès sa dernière réponse. Seule la série en cours est perdue.
+- « Effacer mes statistiques » efface les résultats, pas les derniers choix ni la tessiture (`resetDegrees`,
+  `resetSinging`).
 
 ## Hors ligne et mise à jour
 

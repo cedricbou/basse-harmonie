@@ -4,21 +4,25 @@ import { useState } from 'react'
 import type { BassSynth } from '../../../audio'
 import { Button } from '../../../components/Button'
 import { ReplayIcon } from '../../../components/icons'
-import { getDegree, installationPhrase, levelDegrees, resolution, SCALES, type DegreeId } from '../../../core/degree'
-import { toMidi, type Note } from '../../../core/note'
+import { droneNote, getDegree, installationPhrase, levelDegrees, resolution, SCALES, type DegreeId, type Tonic } from '../../../core/degree'
+import { toMidi } from '../../../core/note'
 import type { DegreesData } from '../../../degrees'
 import { colour } from '../../../degrees/wording'
+import type { Settings } from '../../../stats'
+import { DroneButton } from '../../DroneControls'
 import { noOrphans } from '../../wording'
-import { DegreePath, DroneToggle } from './parts'
+import { DegreePath } from './parts'
 import type { DegreePlayer } from './useDegreePath'
 
 /** Hearing and singing each degree over the drone. */
-export function Explore({ data, synth, player, drone }: {
+export function Explore({ data, synth, player, tonic, settings }: {
   data: DegreesData
   synth: BassSynth
   player: DegreePlayer
-  drone: Note
+  tonic: Tonic
+  settings: Settings
 }) {
+  const drone = droneNote(tonic, settings.droneRegister)
   const { mode, level } = data
   // The whole scale, even at the first level: it is there to be explored.
   const degrees = level === 'N3' ? levelDegrees(mode, level) : SCALES[mode]
@@ -35,7 +39,7 @@ export function Explore({ data, synth, player, drone }: {
     <section aria-label="Explorer" className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="grid grid-cols-2 gap-3">
         <Button className="px-3!" onClick={install}>Installer la tonalité</Button>
-        <DroneToggle synth={synth} tonic={toMidi(drone)} />
+        <DroneButton synth={synth} tonic={tonic} settings={settings} className="px-3!" />
       </div>
       <div role="group" aria-label="Degrés" className={`grid gap-2 ${degrees.length > 8 ? 'grid-cols-5' : 'grid-cols-4'}`}>
         {degrees.map((id) => (
@@ -60,7 +64,7 @@ export function Explore({ data, synth, player, drone }: {
         ))}
       </div>
       <div className="grid gap-3 rounded-xl bg-surface p-4" data-testid="colour">
-        <p><strong className="text-lg">{getDegree(current).label}</strong> : {noOrphans(colour(mode, current))}</p>
+        <p><strong className="text-lg">{getDegree(current).label}</strong>&nbsp;: {noOrphans(colour(mode, current))}</p>
         {back.length > 1 && (
           <div className="grid gap-3">
             <DegreePath

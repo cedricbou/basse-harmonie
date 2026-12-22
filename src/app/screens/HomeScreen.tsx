@@ -10,7 +10,6 @@ import * as degrees from '../../degrees/wording'
 import * as singing from '../../singing/wording'
 import { canHear, currentStreak, localDateKey, localDay, type Stats } from '../../stats'
 import { applyUpdate, useUpdate } from '../../pwa/update'
-import { SHOW_RELATIVE_EAR } from '../features'
 import { DirectionField, LevelField, type SettingsFieldsProps } from '../settingsFields'
 import { plural } from '../wording'
 
@@ -139,15 +138,13 @@ export function HomeScreen({
             })}
           </ul>
         </section>
-        {SHOW_RELATIVE_EAR && (
-          <section>
-            <h2 className="text-xl font-bold">Oreille relative</h2>
-            <ul className="mt-3 grid gap-2">
-              <HomeRow title={degrees.TITLE} description={degrees.DESCRIPTION} onClick={onDegrees} />
-              <HomeRow title={singing.TITLE} description={singing.DESCRIPTION} onClick={onSinging} />
-            </ul>
-          </section>
-        )}
+        <section>
+          <h2 className="text-xl font-bold">Oreille relative</h2>
+          <ul className="mt-3 grid gap-2">
+            <HomeRow title={degrees.TITLE} description={degrees.DESCRIPTION} onClick={onDegrees} />
+            <HomeRow title={singing.TITLE} description={singing.DESCRIPTION} onClick={onSinging} />
+          </ul>
+        </section>
         {CHAPTERS.map((chapter) => (
           <section key={chapter.id}>
             <h2 className="text-xl font-bold">{chapter.title}</h2>

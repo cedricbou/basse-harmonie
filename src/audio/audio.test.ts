@@ -160,6 +160,27 @@ describe('createBassSynth', () => {
       expect(await ended).toBe(false)
     })
 
+    it('holds only the last step, and only if asked', () => {
+      const envelopes = (hold?: number) => {
+        const { oscillators, gains, asContext } = fakeContext('running')
+        createBassSynth({ createContext: () => asContext }).playMelody([n('A3'), [n('A3'), n('E4')]], { pace: 0.5, hold })
+        const start = Math.max(...oscillators.map((o) => o.start.mock.calls[0]![0]))
+        return gains.filter(({ gain }) => gain.linearRampToValueAtTime.mock.calls.length > 0).map(({ gain }) => ({
+          settles: gain.setTargetAtTime.mock.calls[0]![0] / gain.linearRampToValueAtTime.mock.calls[0]![0],
+          stops: gain.setTargetAtTime.mock.lastCall![1] - start,
+        }))
+      }
+      expect(envelopes().map(({ settles }) => settles)).toEqual([0, 0, 0])
+      const [before, ...last] = envelopes(3)
+      expect(before!.settles).toBe(0)
+      expect(before!.stops).toBeLessThan(0)
+      for (const { settles, stops } of last) {
+        expect(settles).toBeGreaterThan(0.5)
+        expect(settles).toBeLessThan(1)
+        expect(stops).toBeCloseTo(3)
+      }
+    })
+
     it('does nothing without notes', async () => {
       const { asContext } = fakeContext('running')
       const { started, ended } = createBassSynth({ createContext: () => asContext }).playMelody([])

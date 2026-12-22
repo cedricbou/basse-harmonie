@@ -8,10 +8,11 @@ téléphone ou ordinateur et marche hors ligne après la première visite. Tout 
 - **Session du jour** : 15 questions choisies par révision espacée, avec bilan et série de jours.
 - **Entraînement libre** : orthographe mentale, lecture en clé de fa, GPS manche, à l’oreille.
 - **Leçons** : reconnaître les intervalles à l'oreille, par étapes (découvrir, comparer, quiz), niveau par niveau et dans chaque sens.
+- **Oreille fonctionnelle** : sur un bourdon, explorer la couleur de chaque degré, puis le reconnaître par séries de 15 dans une tonalité, avec sa résolution.
+- **Chanter avant de vérifier** : entendre dans sa tête un intervalle ou un degré, le chanter, puis le comparer à la note tenue et se juger soi-même, dans sa tessiture.
 - **Progrès** : cartes acquises et temps de réponse par exercice, taux d'erreur par intervalle et par sens, dernières sessions.
 - **Écoute** (dans Progrès) : ce que tu reconnais le mieux à l'oreille, par registre et par intervalle, tes confusions, et de quoi les cibler.
-- **Réglages** : niveau, sens, notation, son, volume et notes graves à l'oreille. Le son, la hauteur et le volume du
-  bourdon s'y ajouteront avec les exercices d'oreille relative.
+- **Réglages** : niveau, sens, notation, son, volume et notes graves à l'oreille ; son, hauteur et volume du bourdon.
 
 ## Installation
 
@@ -47,7 +48,7 @@ ils disent comment s'il manque.
 - `src/session/` : déroulement d'une session (reducer pur)
 - `src/lessons/` : définition des leçons, quiz, progression et repères, sans React
 - `src/stats/` : statistiques, réponses à l'oreille, série et réglages dans `localStorage`
-- `src/degrees/`, `src/singing/` : oreille fonctionnelle et chant, en préparation
+- `src/degrees/`, `src/singing/` : oreille fonctionnelle et chant, sans React
 - `src/audio/` : synthé basse et bourdon, en Web Audio
 - `src/components/` : portée, manche, sélecteurs. Démo : `npm run dev` puis `#gallery`
 - `src/pwa/` : service worker, mise à jour et installation
@@ -120,6 +121,9 @@ ajoute sa forme au type `Lesson` et ses écrans. Une étape est réussie à part
 
 - Une session du jour interrompue, ou perdue en rechargeant la page, ne compte pas. Les réponses
   déjà données restent dans les statistiques.
+- Le bouton Retour, dans une série de degrés ou de chant, ramène à l'accueil : la série s'arrête, les réponses déjà
+  données restent.
+- « Effacer mes statistiques » garde les réglages et la tessiture.
 - Niveau et sens s'appliquent à la session suivante ; notation et son, immédiatement.
 - Données : `basse-harmonie:settings`, `basse-harmonie:stats` (format V1, plus `times`),
   `basse-harmonie:cards` (`[boîte, jour]` par carte), `basse-harmonie:ear` (réponses à l'oreille) et

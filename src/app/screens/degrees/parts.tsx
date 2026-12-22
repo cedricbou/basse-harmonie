@@ -1,22 +1,14 @@
 // SPDX-FileCopyrightText: 2026 cedricbou
 // SPDX-License-Identifier: LGPL-3.0-or-later
-import type { ReactNode } from 'react'
-import type { BassSynth } from '../../../audio'
-import { Button } from '../../../components/Button'
 import { ArrowIcon } from '../../../components/icons'
 import { SegmentedControl } from '../../../components/SegmentedControl'
-import { getDegree, SCALE_MODE_LABELS, SCALE_MODES, type DegreeId, type ScaleMode } from '../../../core/degree'
-import { LEVEL_LABELS, type LevelId } from '../../../core/levels'
+import { getDegree, type DegreeId } from '../../../core/degree'
 import type { Notation } from '../../../core/note'
-import { passedTonics, resultsOf, TONIC_IDS, type DegreesData, type TonicId } from '../../../degrees'
-import { LEVEL_HINTS, spokenPath, tonicName } from '../../../degrees/wording'
-import { useDrone } from '../../useDrone'
+import { passedTonics, resultsOf, type DegreesData } from '../../../degrees'
+import { LEVEL_HINTS, spokenPath } from '../../../degrees/wording'
+import { LevelChoice, ScaleChoice, TonicChoice } from '../../relativeEarFields'
 
 export type Update = (change: (data: DegreesData) => DegreesData) => void
-
-export function Panel({ children }: { children: ReactNode }) {
-  return <div className="grid gap-3 rounded-lg bg-accent-soft p-4">{children}</div>
-}
 
 /** Longer than any resolution: no room for arrows on a phone. */
 const MAX_ARROWS = 5
@@ -45,61 +37,30 @@ export function DegreePath({ label, degrees, step }: { label: string; degrees: r
   )
 }
 
-/** Short form of `DroneControls`, within reach of the degrees. */
-export function DroneToggle({ synth, tonic }: { synth: BassSynth; tonic: number }) {
-  const { status, toggle } = useDrone(synth, tonic)
-  const on = status === 'starting' || status === 'playing'
-  return (
-    <Button variant="secondary" className="px-3!" onClick={toggle}>
-      {on ? 'Couper le bourdon' : 'Jouer le bourdon'}
-    </Button>
-  )
-}
-
-export function ModeAndLevel({ data, onUpdate }: { data: DegreesData; onUpdate: Update }) {
+export function LevelAndMode({ data, onUpdate }: { data: DegreesData; onUpdate: Update }) {
   return (
     <>
-      <SegmentedControl<ScaleMode>
-        label="Mode"
-        options={SCALE_MODES.map((value) => ({ value, label: SCALE_MODE_LABELS[value] }))}
-        value={data.mode}
-        onChange={(mode) => onUpdate((latest) => ({ ...latest, mode }))}
+      <LevelChoice
+        level={data.level}
+        hint={LEVEL_HINTS[data.mode][data.level]}
+        onChange={(level) => onUpdate((latest) => ({ ...latest, level }))}
       />
-      <div>
-        <SegmentedControl<LevelId>
-          label="Niveau"
-          options={(Object.keys(LEVEL_LABELS) as LevelId[]).map((value) => ({ value, label: LEVEL_LABELS[value] }))}
-          value={data.level}
-          onChange={(level) => onUpdate((latest) => ({ ...latest, level }))}
-        />
-        <p className="mt-1.5 text-sm text-muted">{LEVEL_HINTS[data.mode][data.level]}</p>
-      </div>
+      <ScaleChoice mode={data.mode} onChange={(mode) => onUpdate((latest) => ({ ...latest, mode }))} />
     </>
   )
 }
 
 export function KeyFields({ data, onUpdate, notation }: { data: DegreesData; onUpdate: Update; notation: Notation }) {
-  const passed = passedTonics(resultsOf(data, data))
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      <ModeAndLevel data={data} onUpdate={onUpdate} />
-      <label className="grid gap-1.5 font-medium">
-        Tonalité
-        <select
-          value={data.tonic}
-          onChange={(event) => {
-            const tonic: TonicId = Number(event.target.value)
-            onUpdate((latest) => ({ ...latest, tonic }))
-          }}
-          className="min-h-12 w-full min-w-0 rounded-lg bg-surface px-3 text-base ring-1 ring-inset ring-line-strong"
-        >
-          {TONIC_IDS.map((id) => (
-            <option key={id} value={id}>
-              {tonicName(data.mode, id, notation)}{passed.includes(id) ? ' (réussie)' : ''}
-            </option>
-          ))}
-        </select>
-      </label>
+      <LevelAndMode data={data} onUpdate={onUpdate} />
+      <TonicChoice
+        mode={data.mode}
+        tonic={data.tonic}
+        notation={notation}
+        passed={passedTonics(resultsOf(data, data))}
+        onChange={(tonic) => onUpdate((latest) => ({ ...latest, tonic }))}
+      />
     </div>
   )
 }

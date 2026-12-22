@@ -9,7 +9,6 @@ import { EXERCISES, type ExerciseId } from '../../exercises'
 import { cardKey, cardPool, cardStatus, type Cards, type CardStatus } from '../../review'
 import { currentStreak, medianTime, MIN_ATTEMPTS, tally, type Settings, type Stats, type Tally } from '../../stats'
 import { Dialog } from '../Dialog'
-import { SHOW_RELATIVE_EAR } from '../features'
 import { capitalize, fastTarget, formatDay, formatSeconds, plural } from '../wording'
 
 const SHOWN_SESSIONS = 10
@@ -125,6 +124,11 @@ export function ProgressScreen({
             </span>
             <ArrowIcon className="size-5 text-accent" />
           </button>
+          {hasRelativeEar && (
+            <p className="-mt-4 text-sm text-muted">
+              Les résultats d’oreille fonctionnelle et de chant se trouvent dans ces deux exercices, depuis l’accueil.
+            </p>
+          )}
 
           <section>
             <h2 className="text-lg font-bold">Tes cartes</h2>
@@ -191,8 +195,9 @@ export function ProgressScreen({
       {confirming && (
         <Dialog title="Effacer tes statistiques ?" onClose={() => setConfirming(false)}>
           <p>
-            Cartes, temps de réponse, taux d’erreur, réponses à l’oreille, étapes de leçon réussies,{' '}
-            {SHOW_RELATIVE_EAR && 'résultats d’oreille fonctionnelle et de chant, '}sessions et série seront perdus. Tes réglages sont conservés.
+            Cartes, temps de réponse, taux d’erreur, réponses à l’oreille, étapes de leçon réussies, résultats
+            d’oreille fonctionnelle et de chant, sessions et série seront perdus. Tes réglages et ta tessiture sont
+            conservés.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Button variant="secondary" onClick={() => setConfirming(false)}>Annuler</Button>

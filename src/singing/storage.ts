@@ -117,7 +117,11 @@ export function saveSinging(storage: KeyValueStorage | null, data: SingingData):
   return writeObject(storage, SINGING_KEY, { ...data, version: SINGING_VERSION })
 }
 
-export function resetSinging(storage: KeyValueStorage | null): SingingData {
+/** Erases the results, not the last choices nor the vocal range. */
+export function resetSinging(storage: KeyValueStorage | null, data: SingingData): SingingData {
+  const kept = { ...data, results: {} }
+  // First, in case nothing can be written any more.
   removeKey(storage, SINGING_KEY)
-  return EMPTY_SINGING
+  saveSinging(storage, kept)
+  return kept
 }

@@ -6,6 +6,7 @@ import { Button } from '../../components/Button'
 import { chosenItems, type SingingConfig, type SingingData, type SingingItem } from '../../singing'
 import { DESCRIPTION, TITLE } from '../../singing/wording'
 import type { Settings } from '../../stats'
+import { SoundOff } from '../relativeEarFields'
 import { FeelingsView, SummaryView } from './singing/ResultViews'
 import { SessionView } from './singing/SessionView'
 import { SetupView } from './singing/SetupView'
@@ -103,7 +104,7 @@ export function SingingScreen({ data, onUpdate, settings, onChange, synth, canHe
           }}
         />
       ) : (
-        <Button onClick={onTurnSoundOn}>Activer le son</Button>
+        <SoundOff onTurnSoundOn={onTurnSoundOn} />
       )}
     </div>
   )

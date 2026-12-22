@@ -212,7 +212,20 @@ async function measureDrone() {
   for (let midi = 48; midi <= 83; midi++) {
     notes.set(midi, partialsOf(await render(1, (synth) => synth.playNote(note(midi))), midi, [0.15], 8))
   }
+  // Notes held under a voice: how much is left just before the end, and nothing after it.
+  const HOLD = 3
+  const held = { left: 0, end: -Infinity, click: -Infinity }
   let pair = 0
+  for (let midi = 36; midi <= 84; midi += 6) {
+    const samples = await render(4.5, (synth) => synth.playNote(note(midi), { hold: HOLD }))
+    held.left = Math.min(held.left, db(rms(range(samples, 2.75, 3)) / rms(range(samples, 0.1, 0.35))))
+    held.end = Math.max(held.end, db(peak(range(samples, 3.8, 4.5)) / peak(samples)))
+    held.click = Math.max(held.click, db(corner(range(samples, 3, 4.5)) / corner(range(samples, 2.5, 3))))
+    for (const semitones of [3, 7, 12]) {
+      const both = [note(midi), note(midi + semitones)]
+      pair = Math.max(pair, peak(await render(3.5, (synth) => synth.playMelody([both], { hold: HOLD }))))
+    }
+  }
   for (let midi = 48; midi <= 71; midi += 1) {
     for (const semitones of [4, 7, 12]) {
       pair = Math.max(pair, peak(await render(1, (synth) => synth.playMelody([[note(midi), note(midi + semitones)]]))))
@@ -276,7 +289,7 @@ async function measureDrone() {
       })
     }
   }
-  return { pair, timbres }
+  return { pair, held, timbres }
 }
 
 giveUpAfter(120)
@@ -304,7 +317,8 @@ for (const [i, entry] of entries.entries()) {
     console.log(`       harmoniques 2, 3, 4, 6, 8     ${harmonics.map((h) => fr(h)).join(' / ')} dB`)
   }
   if (drone) {
-    console.log(`  Deux notes ensemble, Do3 à Si5     crête ${fr(drone.pair, 2)}`)
+    console.log(`  Deux notes ensemble, Do2 à Do7     crête ${fr(drone.pair, 2)}`)
+    console.log(`  Note tenue 3 s                     ${fr(drone.held.left, 1)} dB à la fin au pire, ${fr(drone.held.end)} dB 0,7 s après, angle ${fr(drone.held.click, 1)} dB`)
     for (const d of drone.timbres) {
       console.log(`  Bourdon ${d.timbre}, ${d.register.toLowerCase()}`)
       console.log(`       crête                         ${fr(d.loudest, 2)}, et ${fr(d.total, 2)} avec deux notes, au pire`)
@@ -321,6 +335,7 @@ for (const [i, entry] of entries.entries()) {
     found.loudest >= 1 && 'écrêtage',
     found.stray > -50 && 'repliement audible',
     found.end > -50 && 'fin coupée',
+    drone && (drone.held.left < -9 || drone.held.end > -50 || drone.held.click > 3) && 'note tenue qui s’éteint ou qui claque',
     drone?.timbres.some(({ total }) => total > 0.7) && 'bourdon et notes trop forts ensemble',
     drone?.timbres.some(({ fifth }) => fifth > -50) && 'harmonique 5 dans le bourdon',
     drone?.timbres.some(({ swing }) => swing > 6) && 'battement trop marqué',

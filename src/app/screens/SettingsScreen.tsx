@@ -5,7 +5,6 @@ import { getInterval } from '../../core/interval'
 import { staffChoices } from '../../exercises'
 import { AboutSection, InstallSection } from '../About'
 import { DroneSettings } from '../DroneControls'
-import { SHOW_RELATIVE_EAR } from '../features'
 import { DirectionField, DisplayAndSoundFields, LevelField, LowNotesField, type SettingsFieldsProps } from '../settingsFields'
 
 export function SettingsScreen({ synth, ...fields }: SettingsFieldsProps & { synth: BassSynth }) {
@@ -21,7 +20,7 @@ export function SettingsScreen({ synth, ...fields }: SettingsFieldsProps & { syn
       <DirectionField {...fields} />
       <DisplayAndSoundFields {...fields} synth={synth} />
       <LowNotesField {...fields} />
-      {SHOW_RELATIVE_EAR && <DroneSettings {...fields} synth={synth} />}
+      <DroneSettings {...fields} synth={synth} />
       <InstallSection />
       <AboutSection />
     </div>

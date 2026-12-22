@@ -25,7 +25,7 @@ export function useDegreePath(synth: BassSynth) {
   /** True once played to the end. */
   function play(kind: PathKind, drone: Note, degrees: readonly DegreeId[]): Promise<boolean> {
     setPath({ kind, degrees })
-    return playNotes(degrees.map((id) => degreeNote(drone, id)), kind === 'comparison' ? COMPARISON_PACE : undefined)
+    return playNotes(degrees.map((id) => degreeNote(drone, id)), kind === 'comparison' ? { pace: COMPARISON_PACE } : {})
   }
 
   return { path, step, blocked, play, stop, heard: path && step !== null ? path.degrees[step]! : null }

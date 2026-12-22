@@ -16,7 +16,16 @@ export interface Listening {
 /** One moment of a melody: a note, or several together. */
 export type MelodyStep = Note | readonly Note[]
 
-export interface MelodyOptions {
+export interface NoteOptions {
+  /**
+   * Seconds the last note, or the last notes together, are held, as a voice or
+   * a bow would: something to compare one's own voice with. Without it they
+   * die away by themselves, as on a plucked string.
+   */
+  readonly hold?: number
+}
+
+export interface MelodyOptions extends NoteOptions {
   /** Called when each step is heard, never once the melody is cut. */
   readonly onStep?: (index: number) => void
   /** Seconds from one step to the next. The last one rings longer. */
@@ -30,7 +39,7 @@ export interface MelodyOptions {
 export interface BassSynth {
   /** Creates or resumes the audio context. Call it from a user gesture. */
   unlock(): void
-  playNote(note: Note): Listening
+  playNote(note: Note, options?: NoteOptions): Listening
   /** Start, then target, then both together. Playing cuts whatever was playing. */
   playInterval(start: Note, target: Note): Listening
   /** One step after the other. Playing cuts whatever was playing. */
@@ -67,6 +76,14 @@ const CHORD_LENGTH = 1.8
 const PACE = 0.6
 const ATTACK = 0.004
 const RELEASE = 0.025
+/** Time constant of the natural decay of a note. */
+const DECAY = 0.7
+/** Attack of a held note, as a share of the usual one: two low ones and the drone stay in the limiter's straight part. */
+const HELD_ATTACK = 0.82
+/** What it settles at, as a share of its attack. */
+const HELD_LEVEL = 0.7
+/** A held note stops more gently, as it is still loud. */
+const HELD_RELEASE = 0.08
 const CUT = 0.01
 /** After this many time constants an exponential decay is inaudible. */
 const TAIL = 8
@@ -158,17 +175,20 @@ function scheduleNote(
   start: number,
   length: number,
   level: number,
+  held = false,
 ): void {
   const frequency = midiToFrequency(midi)
   const end = start + length
+  const peak = (held ? HELD_ATTACK : 1) * level * Math.min(1, FULL_LEVEL_BELOW / frequency) ** 0.5
+  const release = held ? HELD_RELEASE : RELEASE
   const at = ({ base, track }: { base: number; track: number }) => base + track * frequency
 
   const envelope = context.createGain()
   envelope.gain.value = 0
   envelope.gain.setValueAtTime(0, start)
-  envelope.gain.linearRampToValueAtTime(level * Math.min(1, FULL_LEVEL_BELOW / frequency) ** 0.5, start + ATTACK)
-  envelope.gain.setTargetAtTime(0, start + ATTACK, 0.7)
-  envelope.gain.setTargetAtTime(0, end, RELEASE)
+  envelope.gain.linearRampToValueAtTime(peak, start + ATTACK)
+  envelope.gain.setTargetAtTime(held ? peak * HELD_LEVEL : 0, start + ATTACK, DECAY)
+  envelope.gain.setTargetAtTime(0, end, release)
   envelope.connect(gate)
 
   const filter = context.createBiquadFilter()
@@ -197,7 +217,7 @@ function scheduleNote(
     mix.gain.value = gain
     oscillator.connect(mix).connect(destination)
     oscillator.start(start)
-    oscillator.stop(end + RELEASE * TAIL)
+    oscillator.stop(end + release * TAIL)
     oscillators.push(oscillator)
   }
   addOscillator('sawtooth', SAW, body)
@@ -310,9 +330,9 @@ export function createBassSynth(options: BassSynthOptions = {}): BassSynth {
   return {
     drone,
     unlock: () => safely(() => void ready()),
-    playNote: (note) =>
+    playNote: (note, { hold } = {}) =>
       play((target, playback, start) =>
-        scheduleNote(target, playback, toMidi(note), start, NOTE_LENGTH, NOTE_LEVEL),
+        scheduleNote(target, playback, toMidi(note), start, hold ?? NOTE_LENGTH, NOTE_LEVEL, hold !== undefined),
       ),
     playInterval: (from, to) =>
       play((target, playback, start) => {
@@ -322,14 +342,16 @@ export function createBassSynth(options: BassSynthOptions = {}): BassSynth {
         scheduleNote(target, playback, first, start + 2 * STEP, CHORD_LENGTH, CHORD_LEVEL)
         scheduleNote(target, playback, second, start + 2 * STEP, CHORD_LENGTH, CHORD_LEVEL)
       }),
-    playMelody: (steps, { onStep, pace = PACE } = {}) =>
+    playMelody: (steps, { onStep, pace = PACE, hold } = {}) =>
       play((target, playback, start) => {
         steps.forEach((step, i) => {
           const notes = 'letter' in step ? [step] : step
           const together = notes.length > 1
-          const length = i < steps.length - 1 ? pace - GAP : together ? CHORD_LENGTH : NOTE_LENGTH
+          const last = i === steps.length - 1
+          const length = !last ? pace - GAP : (hold ?? (together ? CHORD_LENGTH : NOTE_LENGTH))
+          const held = last && hold !== undefined
           for (const note of notes) {
-            scheduleNote(target, playback, toMidi(note), start + i * pace, length, together ? CHORD_LEVEL : NOTE_LEVEL)
+            scheduleNote(target, playback, toMidi(note), start + i * pace, length, together ? CHORD_LEVEL : NOTE_LEVEL, held)
           }
         })
         if (onStep) watchSteps(target.context, playback, steps.map((_, i) => start + i * pace), onStep)

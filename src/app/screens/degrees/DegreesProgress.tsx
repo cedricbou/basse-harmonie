@@ -10,7 +10,7 @@ import {
 import { confusionText, PASS_RULE, stageName, tonicName } from '../../../degrees/wording'
 import { MIN_ATTEMPTS } from '../../../stats'
 import { formatSeconds, plural } from '../../wording'
-import { ModeAndLevel, type Update } from './parts'
+import { LevelAndMode, type Update } from './parts'
 
 function Row({ score: { id, right, total, enough, median } }: { score: DegreeScore }) {
   const percent = Math.round((right / Math.max(total, 1)) * 100)
@@ -43,7 +43,7 @@ export function DegreesProgress({ data, onUpdate, notation }: { data: DegreesDat
   const habits = frequentConfusions(results)
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <div className="grid gap-4"><ModeAndLevel data={data} onUpdate={onUpdate} /></div>
+      <div className="grid gap-4"><LevelAndMode data={data} onUpdate={onUpdate} /></div>
       <section data-testid="keys">
         <h2 className="font-bold">
           {passed.length >= KEYS_TO_PASS ? 'Niveau réussi' : `Tonalités réussies : ${passed.length} sur ${KEYS_TO_PASS}`}

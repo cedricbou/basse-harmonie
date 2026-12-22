@@ -1,16 +1,21 @@
-import { isInRange, noteToPositions, type Position } from '../core/fretboard'
-import { generateQuestion, START_NOTES, type GeneratorOptions, type Question, type Rng } from '../core/generator'
-import { transpose } from '../core/interval'
-import { isSameSpelling } from '../core/note'
-import type { ExerciseId, ExerciseQuestion } from './types'
+import { noteToPositions, type Position } from '../core/fretboard'
+import { pick, questionsFor, type Question, type Rng } from '../core/generator'
+import { INTERVALS } from '../core/interval'
+import { isSameSpelling, toMidi } from '../core/note'
+import { earInterval } from './check'
+import type { Card, ExerciseQuestion } from './types'
 
 /** Largest fret distance considered comfortable between start and target. */
 export const COMFORTABLE_REACH = 5
 
-export interface ExerciseQuestionOptions extends GeneratorOptions {
+/** By ear, both notes are at A1 or above: phone speakers render nothing lower. */
+export const LOWEST_EAR_MIDI = 33
+
+export interface CardQuestionOptions {
   readonly id: string
-  readonly exercise: ExerciseId
-  /** Question just asked: never returned again (same start, interval and direction). */
+  readonly card: Card
+  readonly rng: Rng
+  /** Question just asked: not returned again if the card allows another. */
   readonly previous?: Question
 }
 
@@ -20,23 +25,19 @@ export function isSameQuestion(a: Question, b: Question): boolean {
   )
 }
 
-function pick<T>(items: readonly T[], rng: Rng): T {
-  return items[Math.min(Math.floor(rng() * items.length), items.length - 1)]!
-}
-
-/** Same interval and direction from another start, so that weights are respected. */
-function withAnotherStart(question: Question, rng: Rng): Question {
-  const { interval, direction } = question
-  const others = START_NOTES.flatMap((start): Question[] => {
-    const target = transpose(start, interval, direction)
-    return target &&
-      isInRange(target) &&
-      Math.abs(target.accidental) < 2 &&
-      !isSameSpelling(start, question.start)
-      ? [{ start, interval, direction, target }]
-      : []
-  })
-  return pick(others, rng)
+/**
+ * Every question asking this card. Its start settles the accidentals, so the
+ * level only matters when choosing the card (see `cardPool`).
+ */
+export function questionsForCard({ exercise, interval, direction, start }: Card): Question[] {
+  if (exercise === 'ear') {
+    return INTERVALS.filter(({ id }) => earInterval(id) === interval)
+      .flatMap(({ id }) => questionsFor('N2', id, direction))
+      .filter((q) => Math.min(toMidi(q.start), toMidi(q.target)) >= LOWEST_EAR_MIDI)
+  }
+  return questionsFor('N3', interval, direction).filter(
+    (q) => q.start.letter === start?.letter && q.start.accidental === start.accidental,
+  )
 }
 
 /**
@@ -52,10 +53,12 @@ export function pickStartPosition({ start, target }: Question, rng: Rng): Positi
   return pick(comfortable.length > 0 ? comfortable : all, rng)
 }
 
-export function generateExerciseQuestion(options: ExerciseQuestionOptions): ExerciseQuestion {
-  const { id, exercise, previous, rng } = options
-  let question = generateQuestion(options)
-  if (previous && isSameQuestion(previous, question)) question = withAnotherStart(question, rng)
+/** Asks a card, in a randomly drawn octave and position. */
+export function generateExerciseQuestion({ id, card, rng, previous }: CardQuestionOptions): ExerciseQuestion {
+  const { exercise } = card
+  const all = questionsForCard(card)
+  const others = previous ? all.filter((question) => !isSameQuestion(previous, question)) : all
+  const question = pick(others.length > 0 ? others : all, rng)
   return exercise === 'fretboard'
     ? { id, exercise, question, startPosition: pickStartPosition(question, rng) }
     : { id, exercise, question }

@@ -1,6 +1,14 @@
 import { toMidi, type Note } from '../core/note'
 import { midiToFrequency } from './pitch'
 
+/** What really happened to a playback. Neither promise ever rejects. */
+export interface Listening {
+  /** True once it sounds; false if the browser kept the audio blocked, or if it was cut before. */
+  readonly started: Promise<boolean>
+  /** True once played to the end; false if it never started or was cut. */
+  readonly ended: Promise<boolean>
+}
+
 /**
  * Notes are at SOUNDING pitch. Every method is safe to call anywhere: without
  * Web Audio, or if it fails, nothing happens.
@@ -9,8 +17,8 @@ export interface BassSynth {
   /** Creates or resumes the audio context. Call it from a user gesture. */
   unlock(): void
   playNote(note: Note): void
-  /** Start, then target, then both together. */
-  playInterval(start: Note, target: Note): void
+  /** Start, then target, then both together. Playing cuts whatever was playing. */
+  playInterval(start: Note, target: Note): Listening
   stop(): void
   /** 0 to 1, clamped. */
   setVolume(volume: number): void
@@ -34,6 +42,10 @@ const CUT = 0.01
 /** After this many time constants an exponential decay is inaudible. */
 const TAIL = 8
 
+/** Delays in ms to notice that the audio clock runs, or to give up. */
+const START_POLL = 25
+const START_TIMEOUT = 1500
+
 /** Highest level the limiter's curve covers, in full-scale units. */
 const LIMITER_RANGE = 4
 
@@ -47,6 +59,9 @@ interface Graph {
 interface Playback {
   readonly gate: GainNode
   readonly oscillators: OscillatorNode[]
+  /** Settles `Listening`; false also stands for "cut". */
+  readonly onStarted: (started: boolean) => void
+  readonly onEnded: (ended: boolean) => void
 }
 
 function defaultContext(): AudioContext | null {
@@ -166,29 +181,71 @@ export function createBassSynth(options: BassSynthOptions = {}): BassSynth {
 
   const cut = () => {
     if (!graph || !playing) return
-    const { gate, oscillators } = playing
+    const { gate, oscillators, onStarted, onEnded } = playing
     playing = null
+    onStarted(false)
+    onEnded(false)
     const now = graph.context.currentTime
     gate.gain.setTargetAtTime(0, now, CUT)
     for (const oscillator of oscillators) oscillator.stop(now + CUT * TAIL)
   }
 
-  const play = (schedule: (graph: Graph, playback: Playback, start: number) => void) =>
+  /**
+   * A blocked context may claim nothing, or resume much later: only its clock
+   * going past the first note proves that it sounds.
+   */
+  const watchStart = (context: AudioContext, playback: Playback, start: number) => {
+    let waited = 0
+    const check = () => {
+      if (playing !== playback) return
+      if (context.currentTime > start) return playback.onStarted(true)
+      waited += START_POLL
+      // Cut, so that it does not sound out of the blue later.
+      if (waited > START_TIMEOUT) return safely(cut)
+      setTimeout(check, START_POLL)
+    }
+    setTimeout(check, START_POLL)
+  }
+
+  const play = (schedule: (graph: Graph, playback: Playback, start: number) => void): Listening => {
+    let onStarted!: (started: boolean) => void
+    let onEnded!: (ended: boolean) => void
+    const started = new Promise<boolean>((resolve) => (onStarted = resolve))
+    const ended = new Promise<boolean>((resolve) => (onEnded = resolve))
+    let scheduled = false
     safely(() => {
       const target = ready()
       if (!target) return
+      const { context, input } = target
       cut()
-      const gate = target.context.createGain()
+      const gate = context.createGain()
       gate.gain.value = 1
-      gate.connect(target.input)
-      playing = { gate, oscillators: [] }
-      schedule(target, playing, target.context.currentTime + LOOKAHEAD)
+      gate.connect(input)
+      const playback: Playback = { gate, oscillators: [], onStarted, onEnded }
+      playing = playback
+      const start = context.currentTime + LOOKAHEAD
+      schedule(target, playback, start)
+      // Notes are scheduled in order: the last oscillator is the last to stop.
+      playback.oscillators.at(-1)!.onended = () => {
+        if (playing !== playback) return
+        playing = null
+        onStarted(true)
+        onEnded(true)
+      }
+      watchStart(context, playback, start)
+      scheduled = true
     })
+    if (!scheduled) {
+      onStarted(false)
+      onEnded(false)
+    }
+    return { started, ended }
+  }
 
   return {
     unlock: () => safely(() => void ready()),
     playNote: (note) =>
-      play((target, playback, start) =>
+      void play((target, playback, start) =>
         scheduleNote(target, playback, toMidi(note), start, NOTE_LENGTH, 0.8),
       ),
     playInterval: (from, to) =>

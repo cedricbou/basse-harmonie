@@ -7,14 +7,22 @@ export interface IntervalPickerProps {
   /** Set once answered: marks the buttons and stops further answers. */
   result?: { chosen: IntervalId; correct: IntervalId }
   disabled?: boolean
+  /** What to write on each button, when it differs from the interval's own names. */
+  describe?: (id: IntervalId) => { label: string; name: string }
 }
 
-export function IntervalPicker({ intervals, onSelect, result, disabled = false }: IntervalPickerProps) {
+export function IntervalPicker({
+  intervals,
+  onSelect,
+  result,
+  disabled = false,
+  describe = getInterval,
+}: IntervalPickerProps) {
   const columns = intervals.length <= 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3 sm:grid-cols-5'
   return (
     <div role="group" aria-label="Intervalles" className={`grid gap-2 ${columns}`}>
       {intervals.map((id) => {
-        const { label, name } = getInterval(id)
+        const { label, name } = describe(id)
         const isCorrect = result?.correct === id
         const isWrong = result?.chosen === id && !isCorrect
         const tone = isCorrect

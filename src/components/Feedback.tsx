@@ -6,6 +6,8 @@ export interface FeedbackProps {
   correct: boolean
   /** Explanation under the verdict. */
   children?: ReactNode
+  /** Discreet line under the explanation. */
+  note?: string | null
   /** Left out when the sound is off: no dead button. */
   onReplay?: () => void
   onNext: () => void
@@ -17,6 +19,7 @@ export interface FeedbackProps {
 export function Feedback({
   correct,
   children,
+  note,
   onReplay,
   onNext,
   nextLabel = 'Suivante',
@@ -30,6 +33,7 @@ export function Feedback({
           {correct ? 'Bonne réponse' : 'Mauvaise réponse'}
         </p>
         {children != null && <div className="mt-1">{children}</div>}
+        {note && <p className="mt-1 text-sm text-muted">{note}</p>}
       </div>
       <div className="mt-4 grid grid-cols-2 gap-3 sm:flex">
         {onReplay && (

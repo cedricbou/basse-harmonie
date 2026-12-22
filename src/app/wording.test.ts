@@ -1,12 +1,18 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, test } from 'vitest'
 import type { Position } from '../core/fretboard'
 import { transpose, type Direction, type IntervalId } from '../core/interval'
 import { parseNote } from '../core/note'
 import { checkAnswer, type Answer, type ExerciseQuestion } from '../exercises'
 import type { SessionResult } from '../session'
-import { answerLabel, explain, recap } from './wording'
+import { answerLabel, explain, recap, speedNote } from './wording'
 
-function result(start: string, interval: IntervalId, direction: Direction, answer: Answer): SessionResult {
+function result(
+  start: string,
+  interval: IntervalId,
+  direction: Direction,
+  answer: Answer,
+  elapsedMs: number | null = 0,
+): SessionResult {
   const from = parseNote(start)!
   const base = {
     id: 'q1',
@@ -16,7 +22,7 @@ function result(start: string, interval: IntervalId, direction: Direction, answe
     answer.exercise === 'fretboard'
       ? { ...base, exercise: 'fretboard', startPosition: { string: 3, fret: 3 } }
       : { ...base, exercise: answer.exercise }
-  return { question, answer, check: checkAnswer(question, answer), elapsedMs: 0 }
+  return { question, answer, check: checkAnswer(question, answer), elapsedMs, before: undefined, after: { box: 1, due: 1 } }
 }
 const fret = (string: Position['string'], n: number): Answer => ({
   exercise: 'fretboard',
@@ -53,6 +59,39 @@ describe('explain', () => {
     expect(explain(result('C2', '3m', 'asc', fret(3, 3)), 'solfege')).toContain('note de départ')
     expect(explain(result('C2', '3m', 'asc', fret(3, 4)), 'solfege')).toContain('Tu as joué Ré♭, 1 demi-ton plus haut.')
   })
+})
+
+describe('by ear', () => {
+  const heard = (interval: IntervalId, chosen: IntervalId, ms: number | null = 1000) =>
+    result('C2', interval, 'asc', { exercise: 'ear', interval: chosen }, ms)
+
+  it('tells what was played', () => {
+    expect(explain(heard('5J', '5J'), 'solfege')).toBe('De Do à Sol, c’est une quinte juste ascendante : 7 demi-tons.')
+    expect(explain(heard('5J', '4A'), 'solfege')).toContain('7 demi-tons. Un triton en compte 6.')
+    expect(recap(heard('5J', '4A'), 'solfege')).toEqual({ prompt: 'De Do à Sol', solution: 'quinte juste' })
+    expect(answerLabel(heard('5J', '4A'), 'solfege')).toBe('triton')
+  })
+
+  it('makes 4A and 5d a single tritone', () => {
+    for (const [interval, name] of [['4A', 'quarte augmentée'], ['5d', 'quinte diminuée']] as const) {
+      expect(heard(interval, '4A').check.correct).toBe(true)
+      expect(explain(heard(interval, '4A'), 'solfege')).toContain(`c’est un triton ascendant, écrit ici en ${name}`)
+      expect(recap(heard(interval, '3M'), 'solfege').solution).toBe('triton')
+    }
+  })
+})
+
+test('speedNote', () => {
+  const note = (ms: number | null, answer: Answer = { exercise: 'staff', interval: '3m' }) =>
+    speedNote(result('C2', '3m', 'asc', answer, ms))?.replace(/\u00a0/g, ' ')
+  expect(note(2449)).toBe('2,4 s : automatique')
+  expect(note(4990)).toBe('4,9 s : automatique')
+  expect(note(5000)).toBe('5,0 s : juste, vise moins de 5 s')
+  expect(note(7100)).toBe('7,1 s : juste, vise moins de 5 s')
+  expect(note(7100, fret(3, 6))).toBe('7,1 s : juste, vise moins de 6 s')
+  expect(note(null)).toBeUndefined()
+  expect(note(1000, { exercise: 'staff', interval: '5J' })).toBeUndefined()
+  expect(note(0, { exercise: 'ear', interval: '3m' })).toContain('Avant la fin de l’écoute')
 })
 
 it('summarises a missed question', () => {

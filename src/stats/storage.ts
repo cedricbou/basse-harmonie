@@ -37,6 +37,15 @@ export function writeObject(storage: KeyValueStorage | null, key: string, value:
   }
 }
 
+/** Never throws. */
+export function removeKey(storage: KeyValueStorage | null, key: string): void {
+  try {
+    storage?.removeItem(key)
+  } catch {
+    // Nothing more can be done.
+  }
+}
+
 export function asObject(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)

@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { Button } from '../../components/Button'
 import { getInterval, INTERVALS } from '../../core/interval'
-import { LEVEL_INTERVALS, type LevelId } from '../../core/levels'
-import { currentStreak, tally, type Stats, type Tally } from '../../stats'
+import { DIRECTION_LABELS, LEVEL_INTERVALS, LEVEL_LABELS } from '../../core/levels'
+import { EXERCISES, type ExerciseId } from '../../exercises'
+import { cardKey, cardPool, cardStatus, type Cards, type CardStatus } from '../../review'
+import { currentStreak, medianTime, tally, type Settings, type Stats, type Tally } from '../../stats'
 import { Dialog } from '../Dialog'
-import { capitalize, formatDay, plural } from '../wording'
+import { capitalize, fastTarget, formatDay, formatSeconds, plural } from '../wording'
 
 /** Below this, a percentage would say more about luck than about the player. */
 const MIN_ATTEMPTS = 5
@@ -37,14 +39,55 @@ function ErrorRate({ label, value: { attempts, errors } }: { label: string; valu
   )
 }
 
-export function ProgressScreen({ stats, level, onReset }: { stats: Stats; level: LevelId; onReset: () => void }) {
+function ExerciseProgress({ title, exercise, counts, median }: {
+  title: string
+  exercise: ExerciseId
+  counts: Record<CardStatus, number>
+  median: number | null
+}) {
+  const total = counts.new + counts.learning + counts.acquired
+  return (
+    <li>
+      <p className="font-medium">{title}</p>
+      <div aria-hidden="true" className="mt-1.5 flex h-2.5 overflow-hidden rounded-full bg-sunk">
+        <div className="bg-ok" style={{ width: `${(counts.acquired / total) * 100}%` }} />
+        <div className="bg-accent" style={{ width: `${(counts.learning / total) * 100}%` }} />
+      </div>
+      <p className="mt-1 text-sm">
+        <span className="font-semibold text-ok">{plural(counts.acquired, 'acquise')}</span>,{' '}
+        <span className="font-semibold text-accent">{counts.learning} en cours</span>,{' '}
+        <span className="text-muted">{plural(counts.new, 'nouvelle')}</span>
+      </p>
+      <p className="text-sm text-muted">
+        {median === null
+          ? 'Temps de réponse : pas encore assez de réponses'
+          : `Temps de réponse médian : ${formatSeconds(median)} (vise moins de ${fastTarget(exercise)})`}
+      </p>
+    </li>
+  )
+}
+
+export interface ProgressScreenProps {
+  stats: Stats
+  cards: Cards
+  settings: Settings
+  onReset: () => void
+}
+
+export function ProgressScreen({ stats, cards, settings, onReset }: ProgressScreenProps) {
+  const { level, direction } = settings
   const [confirming, setConfirming] = useState(false)
   const rows = INTERVALS.map(({ id, name }) => ({ id, name, value: tally(stats, { interval: id }) }))
   const seen = rows.filter(({ value }) => value.attempts > 0)
   const unseen = rows.filter(({ id, value }) => value.attempts === 0 && LEVEL_INTERVALS[level].includes(id))
   const streak = currentStreak(stats, new Date())
   const sessions = stats.history.slice(-SHOWN_SESSIONS).reverse()
-  const isEmpty = seen.length === 0 && sessions.length === 0
+  const isEmpty = seen.length === 0 && sessions.length === 0 && Object.keys(cards).length === 0
+  const progress = EXERCISES.map(({ id, title }) => {
+    const counts = { new: 0, learning: 0, acquired: 0 }
+    for (const card of cardPool(level, direction, [id])) counts[cardStatus(cards[cardKey(card)])]++
+    return { exercise: id, title, counts, median: medianTime(stats, id) }
+  })
 
   return (
     <div className="mx-auto grid max-w-2xl gap-8">
@@ -53,6 +96,19 @@ export function ProgressScreen({ stats, level, onReset }: { stats: Stats; level:
         <p>Rien à montrer pour l’instant. Réponds à quelques questions et tes résultats apparaîtront ici.</p>
       ) : (
         <>
+          <section>
+            <h2 className="text-lg font-bold">Tes cartes</h2>
+            <p className="text-sm text-muted">
+              {LEVEL_LABELS[level]}, sens {DIRECTION_LABELS[direction].toLowerCase()}. Une carte est un intervalle à
+              trouver depuis une note. Elle est acquise après plusieurs bonnes réponses espacées dans le temps.
+            </p>
+            <ul className="mt-4 grid gap-5" data-testid="cards">
+              {progress.map((item) => (
+                <ExerciseProgress key={item.exercise} {...item} />
+              ))}
+            </ul>
+          </section>
+
           <section>
             <h2 className="text-lg font-bold">Taux d’erreur par intervalle</h2>
             <p className="text-sm text-muted">
@@ -103,7 +159,7 @@ export function ProgressScreen({ stats, level, onReset }: { stats: Stats; level:
 
       {confirming && (
         <Dialog title="Effacer tes statistiques ?" onClose={() => setConfirming(false)}>
-          <p>Taux d’erreur, sessions et série seront perdus. Tes réglages sont conservés.</p>
+          <p>Cartes, temps de réponse, taux d’erreur, sessions et série seront perdus. Tes réglages sont conservés.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Button variant="secondary" onClick={() => setConfirming(false)}>Annuler</Button>
             <Button

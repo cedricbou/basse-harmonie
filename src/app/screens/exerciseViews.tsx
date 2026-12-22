@@ -1,5 +1,7 @@
 import { useState, type ReactNode, type Ref } from 'react'
+import { Button } from '../../components/Button'
 import { Fretboard, type FretboardMarker } from '../../components/Fretboard'
+import { ReplayIcon } from '../../components/icons'
 import { IntervalPicker } from '../../components/IntervalPicker'
 import { EMPTY_CHOICE, NotePicker } from '../../components/NotePicker'
 import { Staff } from '../../components/Staff'
@@ -7,15 +9,18 @@ import { noteToPositions } from '../../core/fretboard'
 import type { LevelId } from '../../core/levels'
 import { formatNote, type Notation } from '../../core/note'
 import {
+  earChoices,
+  earInterval,
   staffChoices,
   type Answer,
+  type EarQuestion,
   type ExerciseQuestion,
   type FretboardQuestion,
   type SpellingQuestion,
   type StaffQuestion,
 } from '../../exercises'
 import type { SessionResult } from '../../session'
-import { directedName, pickedNote } from '../wording'
+import { directedName, earLabel, pickedNote } from '../wording'
 
 interface ViewProps<Q extends ExerciseQuestion> {
   question: Q
@@ -26,6 +31,20 @@ interface ViewProps<Q extends ExerciseQuestion> {
   notation: Notation
   onAnswer: (answer: Answer) => void
   headingRef: Ref<HTMLHeadingElement>
+  listening: ListeningProps
+}
+
+export interface ListeningProps {
+  /** Whether the settings let any sound out. */
+  canHear: boolean
+  /** The question has sounded at least once. */
+  heard: boolean
+  /** The browser or the device refused to play. */
+  blocked: boolean
+  onListen: () => void
+  onTurnSoundOn: () => void
+  /** Drops the ear questions left; only in a daily session. */
+  onSkip?: () => void
 }
 
 /** The heading takes focus on each new question. */
@@ -130,6 +149,70 @@ function FretboardView({ question, result, notation, onAnswer, headingRef }: Vie
   )
 }
 
+function EarView({ question, result, level, onAnswer, headingRef, listening }: ViewProps<EarQuestion>) {
+  const { start, target, interval } = question.question
+  const { canHear, heard, blocked, onListen, onTurnSoundOn, onSkip } = listening
+  const chosen = result?.answer.exercise === 'ear' ? earInterval(result.answer.interval) : null
+  const correct = earInterval(interval)
+  const skip = onSkip && (
+    <Button variant="ghost" onClick={onSkip}>Continuer sans les questions à l’oreille</Button>
+  )
+  if (chosen !== null) {
+    return (
+      <>
+        <Prompt headingRef={headingRef}>Ce que tu as entendu</Prompt>
+        <Staff notes={[start, target]} className="max-w-xs! sm:max-w-md!" />
+        {chosen !== correct && (
+          <IntervalPicker
+            intervals={earChoices(level).filter((id) => id === chosen || id === correct)}
+            onSelect={() => {}}
+            result={{ chosen, correct }}
+            describe={earLabel}
+          />
+        )}
+      </>
+    )
+  }
+  if (!canHear) {
+    return (
+      <div className="grid justify-items-center gap-4 py-8 text-center">
+        <Prompt headingRef={headingRef}>Le son est coupé</Prompt>
+        <p>Cet exercice se fait à l’oreille : il lui faut le son.</p>
+        <Button onClick={onTurnSoundOn}>Activer le son</Button>
+        {skip}
+      </div>
+    )
+  }
+  return (
+    <>
+      <div className="text-center">
+        <Prompt headingRef={headingRef}>Quel intervalle entends-tu ?</Prompt>
+        <p className="text-sm text-muted">Une note, puis l’autre, puis les deux ensemble.</p>
+      </div>
+      <Button
+        variant={heard && !blocked ? 'secondary' : 'primary'}
+        className="mx-auto my-2 min-h-20 w-full max-w-xs text-xl sm:my-6"
+        onClick={onListen}
+      >
+        <ReplayIcon className="size-7" />
+        {heard ? 'Réécouter' : 'Écouter'}
+      </Button>
+      {blocked && (
+        <div className="grid justify-items-center gap-1 text-center">
+          <p role="alert">Le son n’a pas démarré. Touche « {heard ? 'Réécouter' : 'Écouter'} » pour réessayer.</p>
+          {skip}
+        </div>
+      )}
+      <IntervalPicker
+        intervals={earChoices(level)}
+        onSelect={(id) => onAnswer({ exercise: 'ear', interval: id })}
+        disabled={!heard}
+        describe={earLabel}
+      />
+    </>
+  )
+}
+
 /** One view per exercise: a new ExerciseId does not compile until it has its own. */
 export function ExerciseView({ question, ...props }: ViewProps<ExerciseQuestion>): ReactNode {
   switch (question.exercise) {
@@ -139,5 +222,7 @@ export function ExerciseView({ question, ...props }: ViewProps<ExerciseQuestion>
       return <StaffView question={question} {...props} />
     case 'fretboard':
       return <FretboardView question={question} {...props} />
+    case 'ear':
+      return <EarView question={question} {...props} />
   }
 }

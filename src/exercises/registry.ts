@@ -21,6 +21,11 @@ export const CHAPTERS: readonly Chapter[] = [
         title: 'GPS manche',
         description: 'Trouve la case cible sur le manche à partir de la note allumée.',
       },
+      {
+        id: 'ear',
+        title: 'À l’oreille',
+        description: 'Reconnais l’intervalle que tu entends.',
+      },
     ],
   },
 ]

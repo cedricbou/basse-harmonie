@@ -2,9 +2,9 @@
 
 Application web d'entraînement quotidien aux intervalles pour basse 5 cordes (B-E-A-D-G).
 
-- **Session du jour** : 15 questions mêlant les trois exercices, avec bilan et série de jours.
-- **Entraînement libre** : orthographe mentale, lecture en clé de fa, GPS manche.
-- **Progrès** : taux d'erreur par intervalle et par sens, dernières sessions.
+- **Session du jour** : 15 questions choisies par révision espacée, avec bilan et série de jours.
+- **Entraînement libre** : orthographe mentale, lecture en clé de fa, GPS manche, à l’oreille.
+- **Progrès** : cartes acquises et temps de réponse par exercice, taux d'erreur par intervalle et par sens, dernières sessions.
 - **Réglages** : niveau, sens, notation, son et volume.
 
 ## Installation
@@ -28,8 +28,9 @@ npm run dev
 
 - `src/core/` : moteur musical, fonctions pures sans React ni DOM (détail ci-dessous)
 - `src/exercises/` : chapitres, tirage et correction des exercices
+- `src/review/` : révision espacée, fonctions pures (cartes, boîtes, choix des questions)
 - `src/session/` : déroulement d'une session (reducer pur)
-- `src/stats/` : statistiques, série et réglages dans `localStorage`
+- `src/stats/` : statistiques, temps de réponse, série et réglages dans `localStorage`
 - `src/audio/` : synthé basse Web Audio
 - `src/components/` : portée, manche, sélecteurs. Démo : `npm run dev` puis `#gallery`
 - `src/app/` : écrans, navigation par hash et textes (`wording.ts`)
@@ -41,13 +42,36 @@ Moteur (`src/core/`) :
 - `interval.ts` : les 13 intervalles, transposition et identification selon l'orthographe
 - `fretboard.ts` : manche, cases 0 à 12. Corde 1 = Sol (G) aiguë, corde 5 = Si (B) grave
 - `levels.ts` : niveaux N1 à N3 et sens
-- `generator.ts` : tirage des questions, avec hasard injectable et poids par intervalle
+- `generator.ts` : toutes les questions jouables d’un intervalle et d’un sens
+
+## Révision espacée
+
+Une **carte** est un exercice, un intervalle, un sens et une note de départ sans octave
+(`spelling/3m/asc/Eb`). À l’oreille, l’orthographe ne s’entend pas : la carte n’a pas de note de
+départ, et 4A et 5d n’en font qu’une. L’octave et la position sont retirées à chaque question.
+
+| Réponse | Effet |
+| --- | --- |
+| juste et rapide | boîte suivante : retour après 1, 3, 7, 16 puis 35 jours |
+| juste mais lente, ou temps inconnu | même boîte (au moins la première), nouveau délai |
+| juste avant l’échéance | aucun |
+| fausse | boîte 0, à revoir le jour même |
+
+- Rapide : moins de 5 s, 6 s sur le manche (`FAST_MS`). À l’oreille, le temps part à la fin de la
+  première écoute. Il est inconnu si la page a été masquée, si les réglages ont été ouverts ou
+  au-delà de 60 s.
+- Une carte est **acquise** à partir de la boîte 4, donc au plus tôt 11 jours après sa découverte.
+- La session vise 8 cartes dues, 4 nouvelles et 3 connues. Si le retard s’accumule, les cartes dues
+  prennent la place des autres (`dailyTargets`). La répartition entre exercices, elle, est fixe :
+  4/4/4/3 en alternance, ou 5/5/5 sans l’oreille quand le son est coupé.
+- `simulation.test.ts` joue 60 jours avec 85 % de bonnes réponses. En moyenne sur le second mois :
+  12 cartes dues, 1 nouvelle et 2 connues par jour ; environ 24 cartes en attente au jour 60.
 
 ## Ajouter un exercice
 
 1. Ajouter son identifiant à `ExerciseId` et ses types de question et de réponse (`exercises/types.ts`).
 2. Le déclarer dans un chapitre de `CHAPTERS` (`exercises/registry.ts`) : l'accueil l'affiche.
-3. Compléter le tirage, la correction, `DAILY_COUNTS`, la vue (`app/screens/exerciseViews.tsx`)
+3. Compléter le tirage, la correction, `DAILY_EXERCISES`, `FAST_MS`, la vue (`app/screens/exerciseViews.tsx`)
    et les explications (`app/wording.ts`). `npm run typecheck` signale la plupart des oublis.
 
 ## Comportement
@@ -55,6 +79,10 @@ Moteur (`src/core/`) :
 - Une session du jour interrompue, ou perdue en rechargeant la page, ne compte pas. Les réponses
   déjà données restent dans les statistiques.
 - Niveau et sens s'appliquent à la session suivante ; notation et son, immédiatement.
+- Données : `basse-harmonie:settings`, `basse-harmonie:stats` (format V1, plus `times`) et
+  `basse-harmonie:cards` (`[boîte, jour]` par carte). Les données de la V1 sont conservées.
+- Si le navigateur bloque le son, une question à l’oreille le dit et attend d’avoir été entendue.
+  Dans une session du jour, on peut aussi continuer sans ces questions.
 - Sans `localStorage`, l'application fonctionne et prévient que rien n'est conservé.
 - `dist/` est statique, à chemins relatifs, et ne charge rien d'un autre site. Il faut un serveur
   HTTP : l'ouvrir en `file://` ne marche pas.

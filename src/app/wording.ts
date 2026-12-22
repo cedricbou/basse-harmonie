@@ -2,6 +2,8 @@ import { positionToMidi, spellingsForPosition } from '../core/fretboard'
 import type { Question } from '../core/generator'
 import { getInterval, type Direction, type IntervalId } from '../core/interval'
 import { diatonicIndex, formatNote, fromDiatonicIndex, toMidi, type Notation, type Note } from '../core/note'
+import { earInterval, type ExerciseId } from '../exercises'
+import { FAST_MS, isFast } from '../review'
 import type { SessionResult } from '../session'
 
 /** Keeps French punctuation and numbers from starting a line alone. */
@@ -20,6 +22,27 @@ export const plural = (count: number, singular: string, many = `${singular}s`) =
   `${count} ${count < 2 ? singular : many}`
 
 const semitoneCount = (count: number) => plural(count, 'demi-ton', 'demi-tons')
+
+/** As offered by ear, where 4A and 5d cannot be told apart. */
+export function earLabel(interval: IntervalId): { label: string; name: string } {
+  return earInterval(interval) === '4A' ? { label: '4A / 5d', name: 'triton' } : getInterval(interval)
+}
+
+/** "3,4 s" */
+export const formatSeconds = (ms: number) =>
+  `${(ms / 1000).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}\u00a0s`
+
+/** The threshold below which an answer is fast: "5 s". */
+export const fastTarget = (exercise: ExerciseId) => `${FAST_MS[exercise] / 1000}\u00a0s`
+
+/** Comment on the response time of a right answer, null when there is nothing to say. */
+export function speedNote({ question: { exercise }, check, elapsedMs }: SessionResult): string | null {
+  if (!check.correct || elapsedMs === null) return null
+  if (exercise === 'ear' && elapsedMs === 0) return 'Avant la fin de l’écoute : automatique'
+  // Rounded down: 5,0 s must not be shown as fast, nor 4,96 s as 5,0 s.
+  const time = formatSeconds(Math.floor(elapsedMs / 100) * 100)
+  return isFast(exercise, elapsedMs) ? `${time} : automatique` : `${time} : juste, vise moins de ${fastTarget(exercise)}`
+}
 
 /** "une tierce mineure au-dessus de Do" */
 function intervalFrom({ interval, direction, start }: Question, notation: Notation): string {
@@ -58,6 +81,8 @@ export function answerLabel(result: SessionResult, notation: Notation): string {
       return formatNote({ ...answer, octave: 0 }, notation)
     case 'staff':
       return getInterval(answer.interval).name
+    case 'ear':
+      return earLabel(answer.interval).name
     case 'fretboard': {
       const name = formatNote(pickedNote(result)!, notation)
       return result.check.octaveOnly ? `${name}, à la mauvaise octave` : name
@@ -74,6 +99,18 @@ export function explain(result: SessionResult, notation: Notation): string {
   const targetName = formatNote(target, notation)
   const generic = name.split(' ')[0]!
   const letters = letterNames(start, target, notation)
+
+  if (answer.exercise === 'ear') {
+    const isTritone = earInterval(interval) === '4A'
+    const heard = isTritone
+      ? `un triton ${direction === 'asc' ? 'ascendant' : 'descendant'}`
+      : `une ${directedName(interval, direction)}`
+    const spelling = isTritone ? `, écrit ici en ${name}` : ''
+    const solution = `De ${startName} à ${targetName}, c’est ${heard}${spelling} : ${semitoneCount(semitones)}.`
+    if (check.correct) return solution
+    const given = `${earInterval(answer.interval) === '4A' ? 'Un' : 'Une'} ${earLabel(answer.interval).name}`
+    return `${solution} ${given} en compte ${getInterval(answer.interval).semitones}.`
+  }
 
   if (check.correct) {
     return answer.exercise === 'staff'
@@ -122,6 +159,7 @@ export function recap(result: SessionResult, notation: Notation): { prompt: stri
   const { exercise, question: { start, target, interval, direction } } = result.question
   const startName = formatNote(start, notation)
   const targetName = formatNote(target, notation)
+  if (exercise === 'ear') return { prompt: `De ${startName} à ${targetName}`, solution: earLabel(interval).name }
   return exercise === 'staff'
     ? { prompt: `De ${startName} à ${targetName}`, solution: getInterval(interval).name }
     : { prompt: `${startName}, ${directedName(interval, direction)}`, solution: targetName }

@@ -27,6 +27,9 @@ export function checkAnswer(question: ExerciseQuestion, answer: Answer): CheckRe
       enharmonicOnly =
         !correct && getInterval(answer.interval).semitones === getInterval(interval).semitones
       break
+    case 'ear':
+      correct = earInterval(answer.interval) === earInterval(interval)
+      break
     case 'fretboard': {
       const distance = positionToMidi(answer.position) - toMidi(target)
       correct = distance === 0
@@ -35,6 +38,16 @@ export function checkAnswer(question: ExerciseQuestion, answer: Answer): CheckRe
     }
   }
   return { correct, enharmonicOnly, octaveOnly }
+}
+
+/** The interval as heard: 4A and 5d become one, the tritone. */
+export function earInterval(id: IntervalId): IntervalId {
+  return id === '5d' ? '4A' : id
+}
+
+/** Choices offered by the ear exercise, from smallest to largest interval. */
+export function earChoices(level: LevelId): readonly IntervalId[] {
+  return staffChoices(level).filter((id) => id === earInterval(id))
 }
 
 /** Choices offered by the staff exercise, from smallest to largest interval. */

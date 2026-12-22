@@ -22,6 +22,11 @@ export const DEFAULT_SETTINGS: Settings = {
   volume: 0.7,
 }
 
+/** Whether the ear exercise can be played. */
+export function canHear({ sound, volume }: Settings): boolean {
+  return sound && volume > 0
+}
+
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return allowed.includes(value as T) ? (value as T) : fallback
 }

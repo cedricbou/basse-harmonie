@@ -19,6 +19,11 @@ function dayNumber(key: string): number | null {
     : null
 }
 
+/** Local calendar day as a number: consecutive days differ by exactly 1. */
+export function localDay(date: Date): number {
+  return dayNumber(localDateKey(date))!
+}
+
 export function isDateKey(value: unknown): value is string {
   return typeof value === 'string' && dayNumber(value) !== null
 }

@@ -6,13 +6,12 @@ import {
   browserStorage,
   currentStreak,
   DEFAULT_SETTINGS,
-  deriveWeights,
   EMPTY_STATS,
   HISTORY_LIMIT,
   loadSettings,
   loadStats,
   localDateKey,
-  MAX_WEIGHT,
+  medianTime,
   recordAnswer,
   recordDailySession,
   resetStats,
@@ -21,6 +20,7 @@ import {
   SETTINGS_KEY,
   STATS_KEY,
   tally,
+  TIMES_LIMIT,
   type KeyValueStorage,
   type Settings,
   type Stats,
@@ -57,10 +57,10 @@ afterEach(() => {
 })
 
 test('tallies by interval, direction and exercise', () => {
-  let stats = recordAnswer(EMPTY_STATS, q('3m'), false)
-  stats = recordAnswer(stats, q('3m'), true)
-  stats = recordAnswer(stats, q('3m', 'desc'), false)
-  stats = recordAnswer(stats, q('5J', 'asc', 'spelling'), true)
+  let stats = recordAnswer(EMPTY_STATS, q('3m'), false, 1500)
+  stats = recordAnswer(stats, q('3m'), true, 1500)
+  stats = recordAnswer(stats, q('3m', 'desc'), false, 1500)
+  stats = recordAnswer(stats, q('5J', 'asc', 'spelling'), true, 1500)
   expect(tally(stats)).toEqual({ attempts: 4, errors: 2 })
   expect(tally(stats, { interval: '3m' })).toEqual({ attempts: 3, errors: 2 })
   expect(tally(stats, { interval: '3m', direction: 'asc' })).toEqual({ attempts: 2, errors: 1 })
@@ -69,15 +69,20 @@ test('tallies by interval, direction and exercise', () => {
   expect(EMPTY_STATS.tallies).toEqual({})
 })
 
-test('weights: 1 by default, moderate, capped', () => {
-  expect(new Set(Object.values(deriveWeights(EMPTY_STATS)))).toEqual(new Set([1]))
-  let stats = recordAnswer(EMPTY_STATS, q('3m'), false)
-  expect(deriveWeights(stats)['3m']).toBe(1.5)
-  expect(deriveWeights(stats, { direction: 'desc' })['3m']).toBe(1)
-  for (let i = 0; i < 1000; i++) stats = recordAnswer(stats, q('3m'), false)
-  expect(deriveWeights(stats)['3m']).toBeGreaterThan(2.9)
-  expect(deriveWeights(stats)['3m']).toBeLessThanOrEqual(MAX_WEIGHT)
-  expect(deriveWeights(stats)['5J']).toBe(1)
+test('response times: bounded, per exercise, unknown ones left out', () => {
+  let stats = EMPTY_STATS
+  for (const ms of [9000, 1000, 2000.4, 3000]) stats = recordAnswer(stats, q('3m'), true, ms)
+  stats = recordAnswer(stats, q('3m'), true, null)
+  expect(tally(stats).attempts).toBe(5)
+  expect(medianTime(stats, 'staff')).toBeNull()
+  stats = recordAnswer(stats, q('3m'), false, 4000)
+  expect(medianTime(stats, 'staff')).toBe(3000)
+  stats = recordAnswer(stats, q('3m'), true, 2000)
+  expect(medianTime(stats, 'staff')).toBe(2500)
+  expect(medianTime(stats, 'spelling')).toBeNull()
+  for (let i = 0; i < 100; i++) stats = recordAnswer(stats, q('3m'), true, 500)
+  expect(stats.times.staff).toHaveLength(TIMES_LIMIT)
+  expect(medianTime(stats, 'staff')).toBe(500)
 })
 
 describe('streak', () => {
@@ -111,7 +116,7 @@ describe('streak', () => {
 })
 
 describe('stats persistence', () => {
-  const stats = daily(recordAnswer(EMPTY_STATS, q('3m'), false), day(1))
+  const stats = daily(recordAnswer(EMPTY_STATS, q('3m'), false, 1500), day(1))
 
   it('round-trips and resets, keeping settings', () => {
     const storage = memoryStorage()
@@ -141,7 +146,11 @@ describe('stats persistence', () => {
       history: [...stats.history, null, { date: '2025-02-30', score: 1, total: 15 }],
       streak: { days: 'x', lastDate: '2025-03-01' },
     })
-    expect(loadStats(memoryStorage({ [STATS_KEY]: text }))).toEqual({ ...stats, streak: null })
+    expect(loadStats(memoryStorage({ [STATS_KEY]: text }))).toEqual({
+      ...stats,
+      streak: null,
+      times: {},
+    })
   })
 
   it.each([null, throwing])('works without storage', (storage) => {
@@ -159,6 +168,36 @@ describe('stats persistence', () => {
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, get: fail })
     expect(browserStorage()).toBeNull()
     Object.defineProperty(globalThis, 'localStorage', original)
+  })
+})
+
+describe('V1 data', () => {
+  // Written by the V1 build, verbatim.
+  const V1_STATS =
+    '{"version":1,"tallies":{"staff/3m/asc":{"attempts":12,"errors":4},"spelling/8ve/desc":{"attempts":3,"errors":0},"fretboard/5J/asc":{"attempts":7,"errors":1}},"history":[{"date":"2026-12-20","score":11,"total":15},{"date":"2026-12-21","score":13,"total":15}],"streak":{"days":2,"lastDate":"2026-12-21"}}'
+  const V1_SETTINGS = '{"level":"N2","direction":"mixed","notation":"anglo","sound":false,"volume":0.35,"version":1}'
+
+  it('is kept in full, and stays after new answers', () => {
+    const storage = memoryStorage({ [STATS_KEY]: V1_STATS, [SETTINGS_KEY]: V1_SETTINGS })
+    const loaded = loadStats(storage)
+    expect(loaded).toEqual({ ...JSON.parse(V1_STATS), times: {} })
+    expect({ ...loadSettings(storage), version: 1 }).toEqual(JSON.parse(V1_SETTINGS))
+    const now = new Date(2026, 11, 22, 9)
+    expect(currentStreak(loaded, now)).toBe(2)
+
+    saveStats(storage, daily(recordAnswer(loaded, q('3m'), true, 1200), now))
+    const saved = loadStats(storage)
+    expect(tally(saved)).toEqual({ attempts: 23, errors: 5 })
+    expect(saved.history).toHaveLength(3)
+    expect(currentStreak(saved, now)).toBe(3)
+    expect(saved.times).toEqual({ staff: [1200] })
+  })
+
+  it('drops only the invalid times', () => {
+    const text = JSON.stringify({ ...JSON.parse(V1_STATS), times: { staff: [100, 'x', -1, null, 200], ear: 3 } })
+    const { times, tallies } = loadStats(memoryStorage({ [STATS_KEY]: text }))
+    expect(times).toEqual({ staff: [100, 200] })
+    expect(Object.keys(tallies)).toHaveLength(3)
   })
 })
 

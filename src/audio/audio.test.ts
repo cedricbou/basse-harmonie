@@ -1,4 +1,4 @@
-import { describe, expect, it, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
 import { n } from '../core/testUtils'
 import { createBassSynth, midiToFrequency } from '.'
 
@@ -27,6 +27,7 @@ function fakeContext(state = 'suspended') {
     connect: vi.fn((target: unknown) => target),
     start: vi.fn(),
     stop: vi.fn(),
+    onended: null as (() => void) | null,
   })
   const oscillators: ReturnType<typeof node>[] = []
   const context = {
@@ -47,6 +48,55 @@ function fakeContext(state = 'suspended') {
 }
 
 describe('createBassSynth', () => {
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+
+  /** Settled value of a promise, or 'pending'. */
+  const settled = (promise: Promise<boolean>) => Promise.race([promise, Promise.resolve('pending')])
+
+  it('reports when a playback starts and ends', async () => {
+    const { context, oscillators, asContext } = fakeContext('running')
+    const { started, ended } = createBassSynth({ createContext: () => asContext }).playInterval(n('A1'), n('E2'))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(await settled(started)).toBe('pending')
+    context.currentTime += 0.1
+    await vi.advanceTimersByTimeAsync(100)
+    expect(await started).toBe(true)
+    expect(await settled(ended)).toBe('pending')
+    oscillators.at(-1)!.onended!()
+    expect(await ended).toBe(true)
+  })
+
+  it('gives up when the audio clock does not run, and cuts the notes', async () => {
+    const { oscillators, asContext } = fakeContext('suspended')
+    const { started, ended } = createBassSynth({ createContext: () => asContext }).playInterval(n('A1'), n('E2'))
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(await started).toBe(false)
+    expect(await ended).toBe(false)
+    for (const o of oscillators) expect(o.stop.mock.lastCall![0]).toBeLessThan(10.2)
+  })
+
+  it('reports a playback cut by another one or by stop', async () => {
+    const { context, oscillators, asContext } = fakeContext('running')
+    const synth = createBassSynth({ createContext: () => asContext })
+    const first = synth.playInterval(n('A1'), n('E2'))
+    const lastOfFirst = oscillators.at(-1)!
+    context.currentTime += 0.1
+    await vi.advanceTimersByTimeAsync(100)
+    const second = synth.playInterval(n('A1'), n('E2'))
+    expect([await first.started, await first.ended]).toEqual([true, false])
+    // The cut oscillators still fire `ended`: it must not end the second one.
+    lastOfFirst.onended!()
+    expect(await settled(second.ended)).toBe('pending')
+    synth.stop()
+    expect([await second.started, await second.ended]).toEqual([false, false])
+  })
+
+  it('reports false without audio', async () => {
+    const { started, ended } = createBassSynth({ createContext: () => null }).playInterval(n('A1'), n('E2'))
+    expect([await started, await ended]).toEqual([false, false])
+  })
+
   it('creates the context lazily, once, and resumes it', () => {
     const { context, asContext } = fakeContext()
     const createContext = vi.fn(() => asContext)

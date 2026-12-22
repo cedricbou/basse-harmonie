@@ -1,9 +1,9 @@
 import type { Position } from '../core/fretboard'
 import type { Question } from '../core/generator'
-import type { IntervalId } from '../core/interval'
-import type { Accidental, Letter } from '../core/note'
+import type { Direction, IntervalId } from '../core/interval'
+import type { Accidental, Letter, Note } from '../core/note'
 
-export type ExerciseId = 'spelling' | 'staff' | 'fretboard'
+export type ExerciseId = 'spelling' | 'staff' | 'fretboard' | 'ear'
 
 export interface ExerciseMeta {
   readonly id: ExerciseId
@@ -18,6 +18,16 @@ export interface Chapter {
   /** French title. */
   readonly title: string
   readonly exercises: readonly ExerciseMeta[]
+}
+
+/** What is learnt and reviewed. Octave and position change each time it is asked. */
+export interface Card {
+  readonly exercise: ExerciseId
+  /** By ear, 4A also stands for 5d: they sound the same. */
+  readonly interval: IntervalId
+  readonly direction: Direction
+  /** Null by ear, where the spelling is inaudible. */
+  readonly start: Pick<Note, 'letter' | 'accidental'> | null
 }
 
 interface BaseQuestion {
@@ -40,11 +50,17 @@ export interface FretboardQuestion extends BaseQuestion {
   readonly startPosition: Position
 }
 
-export type ExerciseQuestion = SpellingQuestion | StaffQuestion | FretboardQuestion
+export interface EarQuestion extends BaseQuestion {
+  readonly exercise: 'ear'
+}
+
+export type ExerciseQuestion = SpellingQuestion | StaffQuestion | FretboardQuestion | EarQuestion
 
 export type Answer =
   | { readonly exercise: 'spelling'; readonly letter: Letter; readonly accidental: Accidental }
   | { readonly exercise: 'staff'; readonly interval: IntervalId }
+  /** 4A and 5d are the same answer. */
+  | { readonly exercise: 'ear'; readonly interval: IntervalId }
   | { readonly exercise: 'fretboard'; readonly position: Position }
 
 export interface CheckResult {

@@ -7,15 +7,19 @@ import { getExercise, type Answer } from '../../exercises'
 import { currentResult, type SessionState } from '../../session'
 import { Dialog } from '../Dialog'
 import { DisplayAndSoundFields, type SettingsFieldsProps } from '../settingsFields'
-import { explain, noOrphans, plural } from '../wording'
-import { ExerciseView } from './exerciseViews'
+import { explain, noOrphans, plural, speedNote } from '../wording'
+import { ExerciseView, type ListeningProps } from './exerciseViews'
 
 export interface SessionScreenProps extends SettingsFieldsProps {
+  /** For the questions asked by ear. */
+  listening: ListeningProps
   session: SessionState
   synth: BassSynth
   onAnswer: (answer: Answer) => void
   onNext: () => void
   onReplay: () => void
+  /** The player is doing something else than answering. */
+  onInterrupt: () => void
   /** Leaves a daily session, or ends a free one. */
   onQuit: () => void
 }
@@ -25,9 +29,11 @@ export function SessionScreen({
   settings,
   onChange,
   synth,
+  listening,
   onAnswer,
   onNext,
   onReplay,
+  onInterrupt,
   onQuit,
 }: SessionScreenProps) {
   const { current, config, results, score, total } = session
@@ -67,7 +73,10 @@ export function SessionScreen({
             {config.mode === 'daily' ? 'Quitter' : 'Terminer'}
           </Button>
           <p className="hidden font-semibold sm:block">{getExercise(current.exercise).title}</p>
-          <Button variant="ghost" className="-mr-3 px-3!" onClick={() => setShowSettings(true)}>
+          <Button variant="ghost" className="-mr-3 px-3!" onClick={() => {
+              onInterrupt()
+              setShowSettings(true)
+            }}>
             Son et notation
           </Button>
         </div>
@@ -91,6 +100,7 @@ export function SessionScreen({
             notation={notation}
             onAnswer={onAnswer}
             headingRef={headingRef}
+            listening={listening}
           />
         </div>
         {result && (
@@ -102,6 +112,7 @@ export function SessionScreen({
               onNext={onNext}
               nextLabel={isLast ? 'Voir le bilan' : 'Suivante'}
               autoFocusNext
+              note={speedNote(result)}
             >
               {noOrphans(explain(result, notation))}
             </Feedback>

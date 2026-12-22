@@ -50,11 +50,16 @@ export function DisplayAndSoundFields({ settings, onChange, synth }: SettingsFie
         onChange={(notation) => onChange({ notation })}
       />
       <SegmentedControl<'on' | 'off'>
-        label="Son après chaque réponse"
+        label="Son"
         options={[{ value: 'on', label: 'Activé' }, { value: 'off', label: 'Coupé' }]}
         value={settings.sound ? 'on' : 'off'}
         onChange={(value) => onChange({ sound: value === 'on' })}
       />
+      {!settings.sound && (
+        <p className="-mt-3 text-sm text-muted">
+          Sans le son, la session du jour laisse de côté l’exercice à l’oreille.
+        </p>
+      )}
       {settings.sound && (
         <div className="grid gap-3">
           <label className="grid gap-1.5 font-medium">

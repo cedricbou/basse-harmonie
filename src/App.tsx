@@ -9,20 +9,24 @@ import { SummaryScreen } from './app/screens/SummaryScreen'
 import { createBassSynth } from './audio'
 import { Button } from './components/Button'
 import type { Answer, ExerciseId } from './exercises'
+import { cardKey, cardOf, loadCards, resetCards, saveCards, type Cards } from './review'
 import {
   createSession,
   currentResult,
   isComplete,
   randomSeed,
   sessionReducer,
+  type SessionAction,
   type SessionConfig,
   type SessionState,
 } from './session'
 import {
   browserStorage,
-  deriveWeights,
+  canHear,
+  DEFAULT_SETTINGS,
   loadSettings,
   loadStats,
+  localDay,
   recordAnswer,
   recordDailySession,
   resetStats,
@@ -61,6 +65,7 @@ function useLatest<T>(initial: () => T) {
 export default function App() {
   const settings = useLatest<Settings>(() => loadSettings(storage))
   const stats = useLatest<Stats>(() => loadStats(storage))
+  const cards = useLatest<Cards>(() => loadCards(storage))
   const session = useLatest<SessionState | null>(() => null)
   const screen = useLatest<Screen>(() => {
     // A session does not survive a reload.
@@ -70,7 +75,12 @@ export default function App() {
   const [canSave, setCanSave] = useState(storage !== null)
   /** Where to go once the player confirms leaving the daily session. */
   const [leavingTo, setLeavingTo] = useState<Screen | null>(null)
-  const answeredAt = useRef(0)
+  /** The last question asked by ear could not be played. */
+  const [blocked, setBlocked] = useState(false)
+  /** Playback of the question asked by ear: the latest one, and whether it is over. */
+  const listening = useRef({ id: 0, playing: false })
+  /** When what is on screen last changed. */
+  const changedAt = useRef(0)
 
   const { volume, notation } = settings.value
   useEffect(() => synth.setVolume(volume), [volume])
@@ -89,8 +99,10 @@ export default function App() {
   /** Same, but asks first when it would interrupt a daily session. */
   function leave(next: Screen) {
     const current = session.ref.current
-    if (current?.config.mode === 'daily' && current.status !== 'finished') setLeavingTo(next)
-    else go(next)
+    if (current?.config.mode === 'daily' && current.status !== 'finished') {
+      interrupt()
+      setLeavingTo(next)
+    } else go(next)
   }
 
   useEffect(() => {
@@ -110,10 +122,21 @@ export default function App() {
   useEffect(() => {
     const onStorage = () => {
       stats.set(loadStats(storage))
+      cards.set(loadCards(storage))
       settings.set(loadSettings(storage))
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
+  })
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== 'hidden') return
+      synth.stop()
+      interrupt()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange)
   })
 
   // --- Data
@@ -124,60 +147,107 @@ export default function App() {
     setCanSave(saveSettings(storage, settings.ref.current))
   }
 
-  function updateStats(next: Stats) {
-    stats.set(next)
-    setCanSave(saveStats(storage, next))
+  function save(nextStats: Stats, nextCards: Cards = cards.ref.current) {
+    stats.set(nextStats)
+    cards.set(nextCards)
+    const saved = [saveStats(storage, nextStats), saveCards(storage, nextCards)]
+    setCanSave(saved.every(Boolean))
+  }
+
+  function reset() {
+    stats.set(resetStats(storage))
+    cards.set(resetCards(storage))
   }
 
   // --- Session. Side effects belong to these handlers, never to React effects.
 
+  /** Applies an action; null if it made no sense. */
+  function dispatch(action: SessionAction): SessionState | null {
+    const before = session.ref.current
+    if (!before) return null
+    const after = sessionReducer(before, action)
+    if (after === before) return null
+    session.set(after)
+    return after
+  }
+
+  const interrupt = () => void dispatch({ type: 'interrupt' })
+  const reviewContext = () => ({ cards: cards.ref.current, today: localDay(new Date()) })
+
   function start(mode: { mode: 'daily' } | { mode: 'free'; exercise: ExerciseId }) {
     synth.unlock()
     const { level, direction } = settings.ref.current
-    const exercise = mode.mode === 'free' ? mode.exercise : undefined
-    const config: SessionConfig = {
-      ...mode,
-      level,
-      direction,
-      weights: deriveWeights(stats.ref.current, { exercise, direction }),
-    }
-    session.set(createSession(config, { seed: randomSeed(), now: performance.now() }))
+    const base = { level, direction }
+    const config: SessionConfig =
+      mode.mode === 'daily'
+        ? { ...base, mode: 'daily', ear: canHear(settings.ref.current) }
+        : { ...base, mode: 'free', exercise: mode.exercise }
+    const now = performance.now()
+    session.set(createSession(config, { seed: randomSeed(), now, ...reviewContext() }))
+    changedAt.current = now
     go('seance')
+    listen()
   }
 
   function playCurrent() {
     const question = session.ref.current?.current.question
-    if (question && settings.ref.current.sound) synth.playInterval(question.start, question.target)
+    return question && settings.ref.current.sound ? synth.playInterval(question.start, question.target) : null
+  }
+
+  /** Plays the question itself, when it is asked by ear. Call it from a user gesture. */
+  function listen() {
+    setBlocked(false)
+    const asked = session.ref.current
+    if (asked?.current.exercise !== 'ear' || asked.status !== 'answering') return
+    if (!canHear(settings.ref.current)) return
+    const { started, ended } = playCurrent()!
+    const id = listening.current.id + 1
+    listening.current = { id, playing: true }
+    const isCurrent = () => session.ref.current?.current === asked.current
+    void started.then((sounds) => {
+      if (!isCurrent()) return
+      if (sounds) dispatch({ type: 'heard' })
+      else if (listening.current.id === id) setBlocked(true)
+    })
+    void ended.then(() => {
+      if (listening.current.id === id) listening.current.playing = false
+      // Cutting the first playback, to hear it again, also starts the clock.
+      if (isCurrent()) dispatch({ type: 'ready', now: performance.now() })
+    })
+  }
+
+  function turnSoundOn() {
+    const { volume } = settings.ref.current
+    changeSettings({ sound: true, volume: volume || DEFAULT_SETTINGS.volume })
+    listen()
   }
 
   function answer(given: Answer) {
-    const before = session.ref.current
     const now = performance.now()
-    if (!before || now - before.shownAt < DOUBLE_TAP) return
-    const after = sessionReducer(before, { type: 'answer', answer: given, now })
-    if (after === before) return
-    answeredAt.current = now
-    session.set(after)
-    playCurrent()
-    const { question, check } = currentResult(after)!
-    updateStats(recordAnswer(stats.ref.current, question, check.correct))
+    if (now - changedAt.current < DOUBLE_TAP) return
+    const after = dispatch({ type: 'answer', answer: given, now, ...reviewContext() })
+    if (!after) return
+    changedAt.current = now
+    // Answered while listening: let it finish rather than start over.
+    if (!listening.current.playing) playCurrent()
+    const result = currentResult(after)!
+    const { question, check, elapsedMs } = result
+    save(recordAnswer(stats.ref.current, question, check.correct, elapsedMs), {
+      ...cards.ref.current,
+      [cardKey(cardOf(question))]: result.after,
+    })
   }
 
-  function next() {
-    const before = session.ref.current
+  function advance(type: 'next' | 'skipEar') {
     const now = performance.now()
-    if (!before || now - answeredAt.current < DOUBLE_TAP) return
-    const { config } = before
-    const weights =
-      config.mode === 'free'
-        ? deriveWeights(stats.ref.current, { exercise: config.exercise, direction: config.direction })
-        : undefined
-    const after = sessionReducer(before, { type: 'next', now, weights })
-    if (after === before) return
+    if (now - changedAt.current < DOUBLE_TAP) return
+    const after = dispatch({ type, now, ...reviewContext() })
+    if (!after) return
+    changedAt.current = now
     synth.stop()
-    session.set(after)
-    if (config.mode === 'daily' && isComplete(after)) {
-      updateStats(
+    listen()
+    if (after.config.mode === 'daily' && isComplete(after)) {
+      save(
         recordDailySession(stats.ref.current, { score: after.score, total: after.results.length }, new Date()),
       )
     }
@@ -187,7 +257,7 @@ export default function App() {
     const current = session.ref.current
     if (current?.config.mode === 'free' && current.results.length > 0) {
       synth.stop()
-      session.set(sessionReducer(current, { type: 'finish' }))
+      dispatch({ type: 'finish' })
     } else {
       leave('accueil')
     }
@@ -215,8 +285,17 @@ export default function App() {
           onChange={changeSettings}
           synth={synth}
           onAnswer={answer}
-          onNext={next}
+          onNext={() => advance('next')}
           onReplay={playCurrent}
+          onInterrupt={interrupt}
+          listening={{
+            canHear: canHear(settings.value),
+            heard: current.answerable,
+            blocked,
+            onListen: listen,
+            onTurnSoundOn: turnSoundOn,
+            onSkip: current.config.mode === 'daily' ? () => advance('skipEar') : undefined,
+          }}
           onQuit={quit}
         />
         {leavingTo && (
@@ -263,14 +342,16 @@ export default function App() {
         {screen.value === 'progres' ? (
           <ProgressScreen
             stats={stats.value}
-            level={settings.value.level}
-            onReset={() => stats.set(resetStats(storage))}
+            cards={cards.value}
+            settings={settings.value}
+            onReset={reset}
           />
         ) : screen.value === 'reglages' ? (
           <SettingsScreen settings={settings.value} onChange={changeSettings} synth={synth} />
         ) : (
           <HomeScreen
             stats={stats.value}
+            cards={cards.value}
             settings={settings.value}
             onChange={changeSettings}
             onStartDaily={() => start({ mode: 'daily' })}

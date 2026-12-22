@@ -2,18 +2,17 @@ import { useEffect, useState } from 'react'
 import { Button } from '../../components/Button'
 import { ArrowIcon, CheckIcon } from '../../components/icons'
 import { CHAPTERS, type ExerciseId } from '../../exercises'
-import { DAILY_COUNTS } from '../../session'
-import { currentStreak, localDateKey, type Stats } from '../../stats'
+import { DAILY_TOTAL, dueCards, type Cards } from '../../review'
+import { canHear, currentStreak, localDateKey, localDay, type Stats } from '../../stats'
 import { DirectionField, LevelField, type SettingsFieldsProps } from '../settingsFields'
 import { plural } from '../wording'
 
 export interface HomeScreenProps extends SettingsFieldsProps {
   stats: Stats
+  cards: Cards
   onStartDaily: () => void
   onStartFree: (exercise: ExerciseId) => void
 }
-
-const DAILY_TOTAL = Object.values(DAILY_COUNTS).reduce((sum, count) => sum + count, 0)
 
 /** Current date, refreshed when the player comes back to a tab left open. */
 function useNow(): Date {
@@ -26,17 +25,19 @@ function useNow(): Date {
   return now
 }
 
-export function HomeScreen({ stats, settings, onChange, onStartDaily, onStartFree }: HomeScreenProps) {
+export function HomeScreen({ stats, cards, settings, onChange, onStartDaily, onStartFree }: HomeScreenProps) {
   const now = useNow()
   const today = stats.history.filter(({ date }) => date === localDateKey(now)).at(-1)
   const streak = currentStreak(stats, now)
+  const ear = canHear(settings)
+  const due = dueCards({ ...settings, cards, today: localDay(now) }).filter(({ exercise }) => ear || exercise !== 'ear')
   return (
     <div className="grid gap-8 md:grid-cols-2 md:gap-x-10">
       <div className="grid content-start gap-8">
         <section className="grid gap-4 rounded-xl bg-surface p-5">
           <div>
             <h1 className="text-2xl font-bold">Session du jour</h1>
-            <p className="text-muted">{DAILY_TOTAL} questions, tous les exercices mélangés.</p>
+            <p className="text-muted">{DAILY_TOTAL} questions, {ear ? 'tous les exercices mélangés' : 'sans l’oreille car le son est coupé'}.</p>
           </div>
           <div>
             {today ? (
@@ -46,6 +47,11 @@ export function HomeScreen({ stats, settings, onChange, onStartDaily, onStartFre
               </p>
             ) : (
               <p className="font-semibold">Pas encore faite aujourd’hui</p>
+            )}
+            {Object.keys(cards).length > 0 && (
+              <p data-testid="due">
+                {due.length === 0 ? 'Aucune carte à revoir' : `${plural(due.length, 'carte')} à revoir`} aujourd’hui
+              </p>
             )}
             {streak > 0 && (
               <p className="text-muted">

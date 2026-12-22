@@ -53,12 +53,38 @@ export function LowNotesField({ settings, onChange }: SettingsFieldsProps) {
   )
 }
 
+/** `min`: lowest value offered, 0 for silence. */
+export function VolumeField({ label, value, min = 0, onChange }: {
+  label: string
+  value: number
+  min?: number
+  onChange: (value: number) => void
+}) {
+  const percent = Math.round(value * 100)
+  return (
+    <label className="grid gap-1.5 font-medium">
+      <span className="flex justify-between">
+        {label} <span className="tabular-nums text-muted">{percent} %</span>
+      </span>
+      <input
+        type="range"
+        min={min * 100}
+        max={100}
+        step={5}
+        value={percent}
+        aria-valuetext={`${percent} %`}
+        onChange={(event) => onChange(Number(event.target.value) / 100)}
+        className="h-11 w-full accent-accent"
+      />
+    </label>
+  )
+}
+
 const TEST_START = parseNote('C2')!
 const TEST_TARGET = parseNote('G2')!
 
 /** The settings that also apply to a session in progress. */
 export function DisplayAndSoundFields({ settings, onChange, synth }: SettingsFieldsProps & { synth: BassSynth }) {
-  const percent = Math.round(settings.volume * 100)
   return (
     <>
       <SegmentedControl<Notation>
@@ -80,21 +106,7 @@ export function DisplayAndSoundFields({ settings, onChange, synth }: SettingsFie
       )}
       {settings.sound && (
         <div className="grid gap-3">
-          <label className="grid gap-1.5 font-medium">
-            <span className="flex justify-between">
-              Volume <span className="tabular-nums text-muted">{percent} %</span>
-            </span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={percent}
-              aria-valuetext={`${percent} %`}
-              onChange={(event) => onChange({ volume: Number(event.target.value) / 100 })}
-              className="h-11 w-full accent-accent"
-            />
-          </label>
+          <VolumeField label="Volume" value={settings.volume} onChange={(volume) => onChange({ volume })} />
           <Button variant="secondary" onClick={() => synth.playInterval(TEST_START, TEST_TARGET)}>
             Tester le son
           </Button>

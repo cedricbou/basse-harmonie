@@ -111,7 +111,11 @@ async function visit(test: (visit: Visit) => Promise<void>, options: { init?: ()
       OscillatorNode.prototype.start = function (when = 0) {
         heard.push([this.frequency.value, when])
         start.call(this, when)
+        sounding.add(this)
+        this.addEventListener('ended', () => sounding.delete(this))
       }
+      const sounding = new Set<OscillatorNode>()
+      ;(globalThis as Any).sounding = () => sounding.size
     })
     if (options.init) await context.addInitScript(options.init)
     context.on('request', (request: Any) => {
@@ -323,6 +327,40 @@ async function lesson({ page }: Visit) {
   assert((await saved(page, 'stats')) === null && (await saved(page, 'cards')) === null, 'un quiz ne doit pas compter pour la révision')
 }
 
+/** The drone holds under the notes, and stops for good on leaving or hiding the page. */
+async function drone({ page }: Visit) {
+  for (const address of ['degres', 'chant']) {
+    await page.goto(`${appUrl}#${address}`)
+    await page.reload()
+    await checkLayout(page, address)
+    await forget(page)
+    await button(page, 'Lancer le bourdon').click()
+    const tonic = async () => {
+      const notes: [number, number][] = await page.evaluate(() => (globalThis as Any).heard)
+      return Math.round(69 + 12 * Math.log2(Math.min(...notes.map(([f]) => f)) / 440))
+    }
+    const low = await tonic()
+    assert(low >= 36 && low <= 47, `bourdon grave : MIDI ${low}`)
+    await forget(page)
+    await page.getByRole('group', { name: 'Hauteur du bourdon' }).getByRole('radio', { name: 'Médium' }).check()
+    await page.waitForFunction(() => (globalThis as Any).heard.length > 0)
+    assert((await tonic()) === low + 12, 'le bourdon ne change pas d’octave')
+    await button(page, 'Arrêter le bourdon').waitFor()
+    // As if the page were hidden.
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+      delete (document as Any).visibilityState
+    })
+    await button(page, 'Lancer le bourdon').click()
+    await button(page, 'Progrès').click()
+    await page.waitForFunction(() => (globalThis as Any).sounding() === 0)
+    await button(page, 'Réglages').click()
+    assert((await saved(page, 'settings')).droneRegister === 'mid', 'hauteur du bourdon non enregistrée')
+    await page.evaluate(() => localStorage.clear())
+  }
+}
+
 async function offline({ page, context }: Visit) {
   await page.goto(appUrl)
   const ready = await page.evaluate(() =>
@@ -399,6 +437,7 @@ const scenarios: [string, () => Promise<void>][] = [
   ['version et licences', () => visit(version)],
   ['les quatre exercices, justes et faux', () => visit(exercises)],
   ['une étape de leçon jusqu’au quiz', () => visit(lesson)],
+  ['le bourdon', () => visit(drone)],
   ['rechargement hors connexion', () => visit(offline)],
   ['stockage bloqué', () => visit(noStorage, { init: blockStorage })],
   ['cadre isolé (sandbox)', () => visit(sandbox)],

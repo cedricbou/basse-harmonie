@@ -29,23 +29,25 @@ mode strict jouerait deux fois en développement.
 
 ## Données enregistrées
 
-Tout est dans `localStorage`, sous cinq clés indépendantes, chacune avec `version: 1`.
+Tout est dans `localStorage`, sous sept clés indépendantes, chacune avec `version: 1`.
 
 | Clé | Contenu | Code |
 | --- | --- | --- |
-| `basse-harmonie:settings` | niveau, sens, notation, son, volume, notes graves | `src/stats/settings.ts` |
+| `basse-harmonie:settings` | niveau, sens, notation, son, volume, notes graves, volume et hauteur du bourdon | `src/stats/settings.ts` |
 | `basse-harmonie:stats` | essais et erreurs, 60 sessions du jour, série, temps récents | `src/stats/stats.ts` |
 | `basse-harmonie:cards` | `[boîte, jour]` par carte | `src/review/storage.ts` |
 | `basse-harmonie:ear` | 1000 dernières réponses à l'oreille, avec la version du son | `src/stats/earLog.ts` |
 | `basse-harmonie:lessons` | sens choisi, meilleur score par étape et par sens | `src/lessons/progress.ts` |
+| `basse-harmonie:degrees` | oreille fonctionnelle : derniers choix | `src/degrees/storage.ts` |
+| `basse-harmonie:singing` | chanter avant de vérifier : dernier choix | `src/singing/storage.ts` |
 
 - Une version inconnue donne des données vides, que la réponse suivante écrase. Augmenter `version`
   sans relire l'ancienne efface donc tout : préfère un champ facultatif, comme `times` ou `lowNotes`.
 - Clés figées : identifiants d'intervalles, d'exercices, de leçons et d'étapes, `cardKey`, `stepKey`.
   Ajouter est sans danger, renommer ne l'est pas.
 - `src/stats/stats.test.ts` (« V1 data ») relit des statistiques et des réglages écrits tels quels par
-  la V1, et `src/stats/earLog.test.ts` un journal d'écoute écrit avant la version du son. `cards`,
-  `lessons`, `times` et `lowNotes` n'ont pas encore cette copie mot pour mot : avant de toucher à
+  la V1, et `src/stats/earLog.test.ts` un journal d'écoute écrit avant la version du son ; les
+  réglages d'avant le bourdon, `lowNotes` compris, y sont aussi. `cards`, `lessons` et `times` n'ont pas encore cette copie mot pour mot : avant de toucher à
   l'un d'eux, commence par l'ajouter, à partir de la version en ligne et avec des valeurs inventées.
 - Le site partage son origine avec les autres projets GitHub Pages du compte : garde le préfixe
   `basse-harmonie:`, et ne vide jamais `localStorage` ni les caches en entier.
@@ -55,6 +57,40 @@ Tout est dans `localStorage`, sous cinq clés indépendantes, chacune avec `vers
 `createBassSynth` ne crée son `AudioContext` qu'au premier geste. Un nouveau son coupe le précédent.
 `playInterval` renvoie deux promesses : `started` (le son est vraiment sorti) et `ended`. Un navigateur
 peut bloquer le son sans erreur : seule l'horloge audio qui avance prouve le contraire.
+
+Le bourdon (`src/audio/drone.ts`) partage ce contexte, mais a son propre volume et ne passe pas par le
+limiteur. `stopNotes` ne coupe que les notes ; `stop`, appelé quand on change d'écran ou que la page est
+masquée, coupe tout.
+
+## Oreille relative : le socle commun
+
+Deux exercices, « Oreille fonctionnelle » (`degrees`) et « Chanter avant de vérifier » (`singing`),
+partagent ce socle. Ils s'ouvrent par `#degres` et `#chant` ; l'accueil ne les montre qu'avec
+`SHOW_RELATIVE_EAR` (`src/app/features.ts`).
+
+- **`src/core/degree.ts`** : identifiants enregistrés (`1 b2 2 b3 3 4 #4 5 b6 6 b7 7 8`), comptés depuis la
+  gamme majeure même en mineur. `levelDegrees` est ce qu'on joue, `levelChoices` ce qu'on propose (1 et 8 n'y
+  font qu'un, `degreeChoice` ramène l'un à l'autre). `TONICS[mode]` donne les 12 tonalités, `droneNote(tonique,
+  registre)` la note du bourdon, `degreeNote(noteDuBourdon, degré)` celle à jouer, une octave au-dessus.
+  `resolution` et `installationPhrase` sont des suites de degrés.
+- **`synth.drone`** : `start(midi)`, qui rejoint aussi une autre tonique en fondu, `stop`, `setVolume`, et
+  `getState`/`subscribe`. L'état (`off`, `starting`, `playing`, `blocked`) dit ce qui sonne vraiment.
+- **`synth.playMelody(étapes, { onStep, pace })`** : une étape est une note ou plusieurs ensemble. `onStep` est
+  appelé quand l'oreille reçoit l'étape, retard du casque compris si le navigateur le donne.
+- **Dans l'interface** : `DroneControls` (lecture, hauteur, volumes), `useDrone`, et `useMelody` (étape
+  entendue, son bloqué, lecture coupée).
+
+Règles :
+
+- Chaque exercice ne modifie que son dossier (`src/degrees/` ou `src/singing/`), son écran, et au besoin
+  un sous-dossier de `src/app/screens/` à son nom. Le reste est commun : une modification se fait à part.
+- Textes dans `wording.ts` du dossier. Un degré s'affiche en chiffre, jamais en nom de note.
+- `src/degrees/` et `src/singing/` n'importent pas React, et s'exportent par leur `index.ts`.
+- On enregistre par `onUpdate`, depuis un gestionnaire d'événement. Un nouveau champ est facultatif et
+  vérifié à la lecture. `hasDegreesResults` et `hasSingingResults` disent s'il y a des résultats à effacer.
+- Rien n'est écrit dans `ear`, `cards` ni `stats` : ces réponses ne mesurent pas la même chose.
+- Les notes montent jusqu'à Si5, hors du manche : jamais `isInRange`, ni position.
+- `DroneControls` reste sur les deux écrans : `npm run smoke` s'en sert.
 
 ## Hors ligne et mise à jour
 

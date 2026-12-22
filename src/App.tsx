@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Dialog } from './app/Dialog'
 import { screenFromHash, writeHash, type Screen } from './app/screen'
+import { DegreesScreen } from './app/screens/DegreesScreen'
 import { HomeScreen } from './app/screens/HomeScreen'
 import { LessonsScreen } from './app/screens/LessonsScreen'
 import { ListeningScreen } from './app/screens/ListeningScreen'
@@ -10,11 +11,13 @@ import { ProgressScreen } from './app/screens/ProgressScreen'
 import { SessionScreen } from './app/screens/SessionScreen'
 import { QuizResultScreen } from './app/screens/QuizResultScreen'
 import { SettingsScreen } from './app/screens/SettingsScreen'
+import { SingingScreen } from './app/screens/SingingScreen'
 import { StepScreen, type StepPhase } from './app/screens/StepScreen'
 import { SummaryScreen } from './app/screens/SummaryScreen'
 import { createBassSynth } from './audio'
 import { Button } from './components/Button'
 import { ALL_REGISTERS, lowerMidi } from './core/register'
+import { hasDegreesResults, loadDegrees, resetDegrees, saveDegrees, type DegreesData } from './degrees'
 import { earInterval, type Answer, type ExerciseId } from './exercises'
 import type { IntervalId } from './core/interval'
 import {
@@ -45,6 +48,7 @@ import {
   type SessionResult,
   type SessionState,
 } from './session'
+import { hasSingingResults, loadSinging, resetSinging, saveSinging, type SingingData } from './singing'
 import {
   addEarAnswer,
   browserStorage,
@@ -85,7 +89,9 @@ const TABS: readonly { screen: Screen; label: string }[] = [
 ]
 
 /** The tab a screen belongs to. */
-const tabOf = (screen: Screen): Screen => (screen === 'lecon' ? 'lecons' : screen === 'ecoute' ? 'progres' : screen)
+const tabOf = (screen: Screen): Screen =>
+  ({ lecon: 'lecons', ecoute: 'progres', degres: 'accueil', chant: 'accueil' } as Partial<Record<Screen, Screen>>)[screen] ??
+  screen
 
 type Mode =
   | { readonly mode: 'daily' }
@@ -119,6 +125,8 @@ export default function App() {
   const cards = useLatest<Cards>(() => loadCards(storage))
   const earLog = useLatest<EarLog>(() => loadEarLog(storage))
   const lessons = useLatest<LessonProgress>(() => loadLessons(storage))
+  const degrees = useLatest<DegreesData>(() => loadDegrees(storage))
+  const singing = useLatest<SingingData>(() => loadSinging(storage))
   const session = useLatest<SessionState | null>(() => null)
   const opened = useLatest<OpenStep | null>(() => null)
   const screen = useLatest<Screen>(() => {
@@ -138,8 +146,9 @@ export default function App() {
 
   const updating = useUpdate() === 'applying'
 
-  const { volume, notation } = settings.value
+  const { volume, droneVolume, notation } = settings.value
   useEffect(() => synth.setVolume(volume), [volume])
+  useEffect(() => synth.drone.setVolume(droneVolume), [droneVolume])
 
   // --- Navigation
 
@@ -182,6 +191,8 @@ export default function App() {
       cards.set(loadCards(storage))
       earLog.set(loadEarLog(storage))
       lessons.set(loadLessons(storage))
+      degrees.set(loadDegrees(storage))
+      singing.set(loadSinging(storage))
       settings.set(loadSettings(storage))
     }
     window.addEventListener('storage', onStorage)
@@ -218,6 +229,16 @@ export default function App() {
     setCanSave(saveLessons(storage, next))
   }
 
+  function updateDegrees(change: (data: DegreesData) => DegreesData) {
+    degrees.set(change(degrees.ref.current))
+    setCanSave(saveDegrees(storage, degrees.ref.current))
+  }
+
+  function updateSinging(change: (data: SingingData) => SingingData) {
+    singing.set(change(singing.ref.current))
+    setCanSave(saveSinging(storage, singing.ref.current))
+  }
+
   function logEarAnswer({ config }: SessionState, { question: { question }, answer, elapsedMs }: SessionResult) {
     if (answer.exercise !== 'ear') return true
     const next = addEarAnswer(earLog.ref.current, {
@@ -240,6 +261,8 @@ export default function App() {
     cards.set(resetCards(storage))
     earLog.set(resetEarLog(storage))
     lessons.set(resetLessons(storage))
+    degrees.set(resetDegrees(storage))
+    singing.set(resetSinging(storage))
   }
 
   // --- Session. Side effects belong to these handlers, never to React effects.
@@ -382,6 +405,16 @@ export default function App() {
   // About to reload: no session must start now.
   if (updating) return <p role="status" className="p-8 text-center">Mise à jour…</p>
 
+  /** What both screens of the relative ear are given. */
+  const relativeEar = {
+    settings: settings.value,
+    onChange: changeSettings,
+    synth,
+    canHear: canHear(settings.value),
+    onTurnSoundOn: turnSoundOn,
+    onBack: () => go('accueil'),
+  }
+
   const current = session.value
   if (screen.value === 'seance' && current) {
     const step = opened.value
@@ -479,6 +512,7 @@ export default function App() {
             settings={settings.value}
             earAnswers={earLog.value.length}
             hasLessons={Object.keys(lessons.value.best).length > 0}
+            hasRelativeEar={hasDegreesResults(degrees.value) || hasSingingResults(singing.value)}
             onListening={() => go('ecoute')}
             onReset={reset}
           />
@@ -511,6 +545,10 @@ export default function App() {
             onChangeDirection={(direction) => saveLessonProgress({ ...lessons.ref.current, direction })}
             onOpen={(lesson, step) => openStep(lesson, step)}
           />
+        ) : screen.value === 'degres' ? (
+          <DegreesScreen data={degrees.value} onUpdate={updateDegrees} {...relativeEar} />
+        ) : screen.value === 'chant' ? (
+          <SingingScreen data={singing.value} onUpdate={updateSinging} {...relativeEar} />
         ) : screen.value === 'reglages' ? (
           <SettingsScreen settings={settings.value} onChange={changeSettings} synth={synth} />
         ) : (
@@ -521,6 +559,8 @@ export default function App() {
             onChange={changeSettings}
             lessons={lessons.value}
             onLessons={() => go('lecons')}
+            onDegrees={() => go('degres')}
+            onSinging={() => go('chant')}
             onStartDaily={() => start({ mode: 'daily' })}
             onStartFree={(exercise) => start({ mode: 'free', exercise })}
           />

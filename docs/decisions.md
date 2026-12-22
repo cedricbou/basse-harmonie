@@ -99,3 +99,30 @@ registre à la place du synthé. Chaque réponse à l'oreille note donc la versi
 `src/stats/earLog.ts`), et seules celles du son actuel comparent les registres. Rien n'est effacé : les
 anciennes comptent dans les autres statistiques d'écoute, et l'écran Écoute explique pourquoi la
 comparaison repart. Contrepartie : il faut de nouveau 30 réponses par registre.
+
+## 2026-12-22 : l'oreille fonctionnelle, sur un bourdon
+
+Plan validé par le propriétaire. Reconnaître un degré contre une tonique tenue, puis le chanter avant de
+l'entendre, complète les intervalles isolés, dont les limites se sentent surtout dans le grave.
+
+- **Un degré est un chiffre**, compté depuis la gamme majeure : ♭3 aussi en mineur. Une couleur, un nom.
+  Triton : « ♯4/♭5 », car l'oreille n'y entend qu'une chose ; il s'écrit en quarte augmentée.
+- **1 et 8 sont une seule réponse**.
+- **Une tonalité par hauteur**, la plus simple : Ré♭ majeur, mais Do♯ mineur. Les gammes n'ont alors jamais
+  de double altération. Six degrés chromatiques en gardent une, comme le ♭2 de Ré♭ (Mi♭♭) : c'est leur nom.
+- **Deux hauteurs de bourdon**, Do2 à Si2 et Do3 à Si3, à la demande du propriétaire, qui improvise aussi
+  dans l'aigu. Les degrés sont joués une octave au-dessus, jusqu'à Si5. Le manche reste de Si0 à Sol3.
+- **Données à part** : ces réponses n'alimentent ni les cartes, ni les statistiques, ni le journal d'écoute.
+
+## 2026-12-22 : le bourdon ne contient que la tonique et sa quinte
+
+La 5e harmonique d'un son ordinaire est une tierce majeure : tenue sous un exercice en mineur, elle
+fausserait la couleur. Le bourdon est donc bâti harmonique par harmonique (1, 2, 3, 4, 6, 8, 12, 16).
+De ses deux oscillateurs, écartés de 8 centièmes, l'un est bien plus faible : à force égale, ils
+s'annuleraient à chaque battement. Le plus fort est presque au centre, pour que l'ensemble soit juste.
+
+Au volume maximal, le bourdon et deux notes restent sous 0,7. Il est donc doux, 16 à 18 dB(A) sous une
+note au même réglage : pour l'entendre davantage, on baisse les notes. Mesures : `npm run audio`.
+
+**Provisoire** : `src/audio/drone.ts` contient trois timbres (`cello`, `pad`, `organ`), à départager à
+l'écoute par le propriétaire. Ensuite, n'en garder qu'un.

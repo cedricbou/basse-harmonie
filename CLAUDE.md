@@ -27,7 +27,8 @@ pas une dépendance : ne l'ajoute pas.
 - `src/exercises/` : exercices, tirage et correction. `src/lessons/` : leçons, sous forme de données.
 - `src/review/` : révision espacée. `src/session/` : déroulement d'une session (reducer pur).
 - `src/stats/` : statistiques, journal d'écoute, réglages, lecture et écriture de `localStorage`.
-- `src/audio/synth.ts` : le synthé. `src/pwa/` : service worker, installation, mise à jour.
+- `src/degrees/`, `src/singing/` : oreille fonctionnelle et chant, sur le socle décrit dans `docs/architecture.md`.
+- `src/audio/synth.ts` : le synthé, `drone.ts` : le bourdon. `src/pwa/` : service worker, installation, mise à jour.
 - `src/components/`, `src/app/` : interface. Les textes communs et les explications : `src/app/wording.ts`.
 - Les tests sont à côté du code (`*.test.ts`), sans navigateur. Pas de linter : suis le style en place.
 - `src/App.tsx` : état, enregistrement, son et navigation. Les effets de bord d'une session sont ici.

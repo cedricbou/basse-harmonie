@@ -15,10 +15,15 @@
   [décisions](decisions.md). Les autres prototypes, `balanced` et `bright`, restent sur la branche
   `claude/timbre`.
 
+## En cours
+
+- **Oreille relative**, sur la branche `claude/oreille-fonctionnelle` : reconnaître les degrés sur un
+  bourdon, et chanter une note avant de la vérifier. Le socle est prêt (voir
+  [architecture](architecture.md#oreille-relative--le-socle-commun)), les deux exercices restent à faire et
+  l'accueil ne les montre pas. Le timbre du bourdon est à choisir à l'écoute.
+
 ## Candidats
 
-- Leçon : reconnaître les **degrés depuis la tonique**, après une cadence. C'est la suite évoquée par
-  le propriétaire dès la première leçon.
 - Renversements d'intervalles.
 - Triades.
 - Questions inversées : donner l'arrivée, trouver le départ ou l'intervalle.
@@ -30,5 +35,5 @@
 
 ## Dette connue
 
-- Les formats `cards`, `lessons` et les ajouts de `stats` et `settings` n'ont pas de données de
+- Les formats `cards`, `lessons` et les ajouts de `stats` n'ont pas de données de
   test copiées mot pour mot de la version en ligne (voir [architecture](architecture.md#données-enregistrées)).

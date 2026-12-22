@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
 import { n } from '../core/testUtils'
 import { createBassSynth, midiToFrequency } from '.'
+import { fakeContext } from './testUtils'
 
 test.each([
   [69, 440],
@@ -13,46 +14,6 @@ test.each([
 ])('midi %i = %f Hz', (midi, frequency) => {
   expect(midiToFrequency(midi)).toBeCloseTo(frequency, 3)
 })
-
-/** Records what the synth schedules. */
-function fakeContext(state = 'suspended') {
-  const param = () => ({
-    value: 0,
-    setValueAtTime: vi.fn(),
-    linearRampToValueAtTime: vi.fn(),
-    setTargetAtTime: vi.fn(),
-  })
-  const node = () => ({
-    gain: param(),
-    frequency: param(),
-    Q: param(),
-    connect: vi.fn((target: unknown) => target),
-    start: vi.fn(),
-    stop: vi.fn(),
-    onended: null as (() => void) | null,
-  })
-  const oscillators: ReturnType<typeof node>[] = []
-  const gains: ReturnType<typeof node>[] = []
-  const context = {
-    state,
-    currentTime: 10,
-    destination: {},
-    resume: vi.fn(() => Promise.resolve()),
-    createGain: vi.fn(() => {
-      const gain = node()
-      gains.push(gain)
-      return gain
-    }),
-    createBiquadFilter: vi.fn(node),
-    createWaveShaper: vi.fn(node),
-    createOscillator: vi.fn(() => {
-      const oscillator = node()
-      oscillators.push(oscillator)
-      return oscillator
-    }),
-  }
-  return { context, oscillators, gains, asContext: context as unknown as AudioContext }
-}
 
 describe('createBassSynth', () => {
   beforeEach(() => void vi.useFakeTimers())
@@ -147,6 +108,65 @@ describe('createBassSynth', () => {
     expect(order).toEqual([[55], [110], [55, 110]])
   })
 
+  describe('melody', () => {
+    /** [start time, frequencies] of each step, in order. */
+    const steps = (oscillators: ReturnType<typeof fakeContext>['oscillators']) => {
+      const starts = new Map<number, Set<number>>()
+      for (const o of oscillators) {
+        const at = o.start.mock.calls[0]![0] as number
+        starts.set(at, (starts.get(at) ?? new Set()).add(Math.round(o.frequency.value)))
+      }
+      return [...starts].map(([at, pitches]) => [at, [...pitches]] as const)
+    }
+
+    it('plays the steps in turn, notes together if asked, at the given pace', () => {
+      const { oscillators, asContext } = fakeContext('running')
+      createBassSynth({ createContext: () => asContext }).playMelody([n('A3'), n('B5'), [n('A3'), n('A4')]], { pace: 0.5 })
+      const played = steps(oscillators)
+      expect(played.map(([, pitches]) => pitches)).toEqual([[220], [988], [220, 440]])
+      expect(played[1]![0] - played[0]![0]).toBeCloseTo(0.5)
+      expect(played[2]![0] - played[1]![0]).toBeCloseTo(0.5)
+    })
+
+    it('tells each step when it is heard, with the delay of the headphones', async () => {
+      const { context, oscillators, asContext } = fakeContext('running')
+      context.outputLatency = 0.2
+      const onStep = vi.fn()
+      const { started, ended } = createBassSynth({ createContext: () => asContext }).playMelody([n('D3'), n('C3')], { onStep })
+      const [first, second] = steps(oscillators).map(([at]) => at) as [number, number]
+      const goTo = async (time: number) => {
+        context.currentTime = time
+        await vi.advanceTimersByTimeAsync(50)
+        return onStep.mock.calls.flat()
+      }
+      expect(await goTo(first + 0.1)).toEqual([])
+      expect(await started).toBe(true)
+      expect(await goTo(first + 0.21)).toEqual([0])
+      expect(await goTo(second + 0.1)).toEqual([0])
+      expect(await goTo(second + 0.21)).toEqual([0, 1])
+      oscillators.at(-1)!.onended!()
+      expect(await ended).toBe(true)
+    })
+
+    it('says nothing more once cut', async () => {
+      const { context, asContext } = fakeContext('running')
+      const synth = createBassSynth({ createContext: () => asContext })
+      const onStep = vi.fn()
+      const { ended } = synth.playMelody([n('D3'), n('C3')], { onStep })
+      synth.stopNotes()
+      context.currentTime += 5
+      await vi.advanceTimersByTimeAsync(500)
+      expect(onStep).not.toHaveBeenCalled()
+      expect(await ended).toBe(false)
+    })
+
+    it('does nothing without notes', async () => {
+      const { asContext } = fakeContext('running')
+      const { started, ended } = createBassSynth({ createContext: () => asContext }).playMelody([])
+      expect([await started, await ended]).toEqual([false, false])
+    })
+  })
+
   it('cuts everything still scheduled when playing again or stopping', () => {
     const { oscillators, asContext } = fakeContext('running')
     const synth = createBassSynth({ createContext: () => asContext })
@@ -176,6 +196,9 @@ describe('createBassSynth', () => {
       synth.unlock()
       synth.playNote(n('B0'))
       synth.playInterval(n('B0'), n('F#1'))
+      synth.playMelody([n('C4')])
+      void synth.drone.start(36)
+      synth.drone.setVolume(Number.NaN)
       synth.setVolume(Number.NaN)
       synth.stop()
     }).not.toThrow()

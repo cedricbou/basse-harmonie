@@ -46,7 +46,8 @@ ils disent comment s'il manque.
 - `src/session/` : déroulement d'une session (reducer pur)
 - `src/lessons/` : définition des leçons, quiz, progression et repères, sans React
 - `src/stats/` : statistiques, réponses à l'oreille, série et réglages dans `localStorage`
-- `src/audio/` : synthé basse Web Audio
+- `src/degrees/`, `src/singing/` : oreille fonctionnelle et chant, en préparation
+- `src/audio/` : synthé basse et bourdon, en Web Audio
 - `src/components/` : portée, manche, sélecteurs. Démo : `npm run dev` puis `#gallery`
 - `src/pwa/` : service worker, mise à jour et installation
 - `scripts/` : licences de ce que contient `dist/`, hygiène du dépôt, essai dans un navigateur, mesure du son
@@ -60,6 +61,7 @@ Moteur (`src/core/`) :
 - `fretboard.ts` : manche, cases 0 à 12. Corde 1 = Sol (G) aiguë, corde 5 = Si (B) grave
 - `levels.ts` : niveaux N1 à N3 et sens
 - `register.ts` : registres grave, médium et aigu
+- `degree.ts` : degrés d'une tonalité, niveaux, résolutions, hauteur du bourdon
 - `generator.ts` : toutes les questions jouables d’un intervalle et d’un sens
 
 ## Révision espacée
@@ -120,7 +122,8 @@ ajoute sa forme au type `Lesson` et ses écrans. Une étape est réussie à part
 - Niveau et sens s'appliquent à la session suivante ; notation et son, immédiatement.
 - Données : `basse-harmonie:settings`, `basse-harmonie:stats` (format V1, plus `times`),
   `basse-harmonie:cards` (`[boîte, jour]` par carte), `basse-harmonie:ear` (réponses à l'oreille) et
-  `basse-harmonie:lessons` (meilleur score par étape et par sens). Les données de la V1 sont conservées.
+  `basse-harmonie:lessons` (meilleur score par étape et par sens), `basse-harmonie:degrees` et
+  `basse-harmonie:singing` (oreille fonctionnelle et chant). Les données de la V1 sont conservées.
 - Si le navigateur bloque le son, une question à l’oreille le dit et attend d’avoir été entendue.
   Dans une session du jour, on peut aussi continuer sans ces questions.
 - Sans `localStorage`, l'application fonctionne et prévient que rien n'est conservé.

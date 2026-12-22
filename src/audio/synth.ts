@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 cedricbou
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import { toMidi, type Note } from '../core/note'
+import { createDrone, type Drone } from './drone'
 import { midiToFrequency } from './pitch'
+import { clampVolume, volumeToGain } from './volume'
 
 /** What really happened to a playback. Neither promise ever rejects. */
 export interface Listening {
@@ -11,6 +13,16 @@ export interface Listening {
   readonly ended: Promise<boolean>
 }
 
+/** One moment of a melody: a note, or several together. */
+export type MelodyStep = Note | readonly Note[]
+
+export interface MelodyOptions {
+  /** Called when each step is heard, never once the melody is cut. */
+  readonly onStep?: (index: number) => void
+  /** Seconds from one step to the next. The last one rings longer. */
+  readonly pace?: number
+}
+
 /**
  * Notes are at SOUNDING pitch. Every method is safe to call anywhere: without
  * Web Audio, or if it fails, nothing happens.
@@ -18,17 +30,25 @@ export interface Listening {
 export interface BassSynth {
   /** Creates or resumes the audio context. Call it from a user gesture. */
   unlock(): void
-  playNote(note: Note): void
+  playNote(note: Note): Listening
   /** Start, then target, then both together. Playing cuts whatever was playing. */
   playInterval(start: Note, target: Note): Listening
+  /** One step after the other. Playing cuts whatever was playing. */
+  playMelody(steps: readonly MelodyStep[], options?: MelodyOptions): Listening
+  /** Cuts the notes, not the drone. */
+  stopNotes(): void
+  /** Cuts everything, drone included. */
   stop(): void
-  /** 0 to 1, clamped. */
+  /** Volume of the notes, 0 to 1, clamped. */
   setVolume(volume: number): void
+  /** Held under the notes, which never cut it. */
+  readonly drone: Drone
 }
 
 export interface BassSynthOptions {
   /** Initial volume, 0 to 1. */
   readonly volume?: number
+  readonly droneVolume?: number
   /** Returns null when audio is unavailable. Injectable for tests. */
   readonly createContext?: () => AudioContext | null
 }
@@ -43,6 +63,8 @@ const STEP = 0.9
 /** Silence before the next note: overlapping, two low notes blur into one another. */
 const GAP = 0.12
 const CHORD_LENGTH = 1.8
+/** From one step of a melody to the next, unless told otherwise. */
+const PACE = 0.6
 const ATTACK = 0.004
 const RELEASE = 0.025
 const CUT = 0.01
@@ -52,6 +74,8 @@ const TAIL = 8
 /** Delays in ms to notice that the audio clock runs, or to give up. */
 const START_POLL = 25
 const START_TIMEOUT = 1500
+/** Seconds. Some browsers report absurd latencies. */
+const MAX_LATENCY = 0.5
 
 /** Peak gains, chosen with `KNEE`: nothing the app plays goes over it. */
 const NOTE_LEVEL = 0.48
@@ -101,15 +125,6 @@ interface Playback {
 
 function defaultContext(): AudioContext | null {
   return typeof AudioContext === 'undefined' ? null : new AudioContext()
-}
-
-function clampVolume(volume: number): number {
-  return Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 0
-}
-
-/** Squared, closer to perceived loudness than a linear gain. */
-function volumeToGain(volume: number): number {
-  return volume * volume
 }
 
 /** A safety net: exactly linear up to the knee, never above full scale. */
@@ -243,6 +258,18 @@ export function createBassSynth(options: BassSynthOptions = {}): BassSynth {
     setTimeout(check, START_POLL)
   }
 
+  /** Calls `onStep` when the ear gets each step: wireless headphones are a good 0.1 s late. */
+  const watchSteps = (context: AudioContext, playback: Playback, times: readonly number[], onStep: (index: number) => void) => {
+    let next = 0
+    const check = () => {
+      if (playing !== playback) return
+      const heard = context.currentTime - Math.min(context.outputLatency || 0, MAX_LATENCY)
+      if (heard > times[next]!) onStep(next++)
+      if (next < times.length) setTimeout(check, START_POLL)
+    }
+    setTimeout(check, START_POLL)
+  }
+
   const play = (schedule: (graph: Graph, playback: Playback, start: number) => void): Listening => {
     let onStarted!: (started: boolean) => void
     let onEnded!: (ended: boolean) => void
@@ -278,10 +305,13 @@ export function createBassSynth(options: BassSynthOptions = {}): BassSynth {
     return { started, ended }
   }
 
+  const drone = createDrone(() => ready()?.context ?? null, options.droneVolume)
+
   return {
+    drone,
     unlock: () => safely(() => void ready()),
     playNote: (note) =>
-      void play((target, playback, start) =>
+      play((target, playback, start) =>
         scheduleNote(target, playback, toMidi(note), start, NOTE_LENGTH, NOTE_LEVEL),
       ),
     playInterval: (from, to) =>
@@ -292,7 +322,23 @@ export function createBassSynth(options: BassSynthOptions = {}): BassSynth {
         scheduleNote(target, playback, first, start + 2 * STEP, CHORD_LENGTH, CHORD_LEVEL)
         scheduleNote(target, playback, second, start + 2 * STEP, CHORD_LENGTH, CHORD_LEVEL)
       }),
-    stop: () => safely(cut),
+    playMelody: (steps, { onStep, pace = PACE } = {}) =>
+      play((target, playback, start) => {
+        steps.forEach((step, i) => {
+          const notes = 'letter' in step ? [step] : step
+          const together = notes.length > 1
+          const length = i < steps.length - 1 ? pace - GAP : together ? CHORD_LENGTH : NOTE_LENGTH
+          for (const note of notes) {
+            scheduleNote(target, playback, toMidi(note), start + i * pace, length, together ? CHORD_LEVEL : NOTE_LEVEL)
+          }
+        })
+        if (onStep) watchSteps(target.context, playback, steps.map((_, i) => start + i * pace), onStep)
+      }),
+    stopNotes: () => safely(cut),
+    stop: () => {
+      safely(cut)
+      drone.stop()
+    },
     setVolume: (value) =>
       safely(() => {
         volume = clampVolume(value)

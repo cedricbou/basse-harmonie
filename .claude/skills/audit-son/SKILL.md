@@ -31,6 +31,14 @@ aussi `createBassSynth`. **Ne le commite pas.**
 Le script ne mesure ni les clics d'un son coupé, ni le volume perçu : égalise les volumes avant de
 comparer deux sons, sinon le plus fort semble meilleur.
 
+## Le bourdon
+
+`npm run audio` le mesure pour chaque timbre et chaque registre. Il échoue si le bourdon et deux notes
+dépassent 0,7 ensemble (somme des crêtes, donc au pire), si la 5e harmonique apparaît, si le battement passe
+6 dB, si la fondamentale d'un degré est à moins de 6 dB du masquage, ou si un fondu s'entend. L'**angle**
+compare la cassure la plus vive des fondus à celle du son tenu : proche de 0 dB, il n'y a pas de clic. Le
+**masquage** est une estimation, d'après un modèle simple de l'oreille.
+
 ## Changer le son
 
 1. Isole une cause à la fois : timbre, enchaînement des notes, limiteur.

@@ -184,7 +184,9 @@ describe('V1 data', () => {
     const loaded = loadStats(storage)
     expect(loaded).toEqual({ ...JSON.parse(V1_STATS), times: {} })
     // The low notes are on unless turned off.
-    expect({ ...loadSettings(storage), version: 1 }).toEqual({ ...JSON.parse(V1_SETTINGS), lowNotes: true })
+    expect({ ...loadSettings(storage), version: 1 }).toEqual({
+      ...JSON.parse(V1_SETTINGS), lowNotes: true, droneVolume: 0.8, droneRegister: 'low',
+    })
     const now = new Date(2026, 11, 22, 9)
     expect(currentStreak(loaded, now)).toBe(2)
 
@@ -218,9 +220,18 @@ describe('settings', () => {
       sound: false,
       volume: 0,
       lowNotes: false,
+      droneVolume: 0.25,
+      droneRegister: 'mid',
     }
     saveSettings(storage, settings)
     expect(loadSettings(storage)).toEqual(settings)
+  })
+
+  it('keeps the settings saved before the drone', () => {
+    // Written by the version online before it, verbatim.
+    const text = '{"level":"N2","direction":"desc","notation":"anglo","sound":true,"volume":0.45,"lowNotes":false,"version":1}'
+    const { version: _, ...old } = JSON.parse(text)
+    expect(loadSettings(memoryStorage({ [SETTINGS_KEY]: text }))).toEqual({ ...old, droneVolume: 0.8, droneRegister: 'low' })
   })
 
   it('replaces only the invalid fields', () => {
@@ -231,6 +242,8 @@ describe('settings', () => {
       notation: 1,
       sound: 'no',
       volume: 4,
+      droneVolume: '1',
+      droneRegister: 'high',
     })
     expect(loadSettings(memoryStorage({ [SETTINGS_KEY]: text }))).toEqual({
       ...DEFAULT_SETTINGS,

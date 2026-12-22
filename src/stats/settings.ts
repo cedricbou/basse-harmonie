@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 cedricbou
 // SPDX-License-Identifier: LGPL-3.0-or-later
+import { DRONE_REGISTER_LABELS, type DroneRegister } from '../core/degree'
 import { DIRECTION_LABELS, LEVEL_LABELS, type DirectionSetting, type LevelId } from '../core/levels'
 import type { Notation } from '../core/note'
 import { ALL_REGISTERS, UPPER_REGISTERS, type RegisterId } from '../core/register'
@@ -17,6 +18,9 @@ export interface Settings {
   readonly volume: number
   /** Whether questions by ear go below A1, down to the low B string. */
   readonly lowNotes: boolean
+  /** Volume of the drone, 0 to 1. */
+  readonly droneVolume: number
+  readonly droneRegister: DroneRegister
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -26,6 +30,8 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   volume: 0.7,
   lowNotes: true,
+  droneVolume: 0.8,
+  droneRegister: 'low',
 }
 
 /** Whether the ear exercise can be played. */
@@ -42,11 +48,15 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback
   return allowed.includes(value as T) ? (value as T) : fallback
 }
 
+function volumeOf(value: unknown, fallback: number): number {
+  return typeof value === 'number' && value >= 0 && value <= 1 ? value : fallback
+}
+
 /** Never throws. Each invalid field falls back to its default. */
 export function loadSettings(storage: KeyValueStorage | null): Settings {
   const raw = readObject(storage, SETTINGS_KEY)
   if (raw?.version !== SETTINGS_VERSION) return DEFAULT_SETTINGS
-  const { level, direction, notation, sound, volume, lowNotes } = raw
+  const { level, direction, notation, sound, volume, lowNotes, droneVolume, droneRegister } = raw
   const defaults = DEFAULT_SETTINGS
   return {
     level: oneOf(level, Object.keys(LEVEL_LABELS) as LevelId[], defaults.level),
@@ -57,10 +67,12 @@ export function loadSettings(storage: KeyValueStorage | null): Settings {
     ),
     notation: oneOf(notation, ['solfege', 'anglo'], defaults.notation),
     sound: typeof sound === 'boolean' ? sound : defaults.sound,
-    volume:
-      typeof volume === 'number' && volume >= 0 && volume <= 1 ? volume : defaults.volume,
+    volume: volumeOf(volume, defaults.volume),
     // Came with V3: absent from older data.
     lowNotes: typeof lowNotes === 'boolean' ? lowNotes : defaults.lowNotes,
+    // Came with the drone: absent from older data.
+    droneVolume: volumeOf(droneVolume, defaults.droneVolume),
+    droneRegister: oneOf(droneRegister, Object.keys(DRONE_REGISTER_LABELS) as DroneRegister[], defaults.droneRegister),
   }
 }
 

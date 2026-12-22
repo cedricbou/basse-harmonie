@@ -9,6 +9,7 @@ import { EXERCISES, type ExerciseId } from '../../exercises'
 import { cardKey, cardPool, cardStatus, type Cards, type CardStatus } from '../../review'
 import { currentStreak, medianTime, MIN_ATTEMPTS, tally, type Settings, type Stats, type Tally } from '../../stats'
 import { Dialog } from '../Dialog'
+import { SHOW_RELATIVE_EAR } from '../features'
 import { capitalize, fastTarget, formatDay, formatSeconds, plural } from '../wording'
 
 const SHOWN_SESSIONS = 10
@@ -75,11 +76,15 @@ export interface ProgressScreenProps {
   /** Answers by ear, lessons included. */
   earAnswers: number
   hasLessons: boolean
+  /** Results of the functional ear or of the singing exercise. */
+  hasRelativeEar: boolean
   onListening: () => void
   onReset: () => void
 }
 
-export function ProgressScreen({ stats, cards, settings, earAnswers, hasLessons, onListening, onReset }: ProgressScreenProps) {
+export function ProgressScreen({
+  stats, cards, settings, earAnswers, hasLessons, hasRelativeEar, onListening, onReset,
+}: ProgressScreenProps) {
   const { level, direction } = settings
   const [confirming, setConfirming] = useState(false)
   const rows = INTERVALS.map(({ id, name }) => ({ id, name, value: tally(stats, { interval: id }) }))
@@ -88,7 +93,12 @@ export function ProgressScreen({ stats, cards, settings, earAnswers, hasLessons,
   const streak = currentStreak(stats, new Date())
   const sessions = stats.history.slice(-SHOWN_SESSIONS).reverse()
   const isEmpty =
-    seen.length === 0 && sessions.length === 0 && Object.keys(cards).length === 0 && earAnswers === 0 && !hasLessons
+    seen.length === 0 &&
+    sessions.length === 0 &&
+    Object.keys(cards).length === 0 &&
+    earAnswers === 0 &&
+    !hasLessons &&
+    !hasRelativeEar
   const progress = EXERCISES.map(({ id, title }) => {
     const counts = { new: 0, learning: 0, acquired: 0 }
     for (const card of cardPool(level, direction, [id])) counts[cardStatus(cards[cardKey(card)])]++
@@ -181,8 +191,8 @@ export function ProgressScreen({ stats, cards, settings, earAnswers, hasLessons,
       {confirming && (
         <Dialog title="Effacer tes statistiques ?" onClose={() => setConfirming(false)}>
           <p>
-            Cartes, temps de réponse, taux d’erreur, réponses à l’oreille, étapes de leçon réussies, sessions et série
-            seront perdus. Tes réglages sont conservés.
+            Cartes, temps de réponse, taux d’erreur, réponses à l’oreille, étapes de leçon réussies,{' '}
+            {SHOW_RELATIVE_EAR && 'résultats d’oreille fonctionnelle et de chant, '}sessions et série seront perdus. Tes réglages sont conservés.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Button variant="secondary" onClick={() => setConfirming(false)}>Annuler</Button>

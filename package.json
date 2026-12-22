@@ -11,7 +11,11 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "licences": "node scripts/licences.ts",
-    "licences:update": "node scripts/licences.ts --write"
+    "licences:update": "node scripts/licences.ts --write",
+    "hygiene": "node scripts/hygiene.ts",
+    "check": "npm run licences && npm run hygiene && npm test && npm run build",
+    "smoke": "node scripts/smoke.ts",
+    "audio": "node scripts/audio.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

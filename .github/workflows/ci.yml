@@ -30,6 +30,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run licences
+      - run: npm run hygiene
       - run: npm run typecheck
       - run: npm test
       # Also fails if the bundle contains code missing from the notices.

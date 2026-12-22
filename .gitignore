@@ -3,3 +3,7 @@ dist
 *.local
 .DS_Store
 *.zip
+# Réglages personnels de Claude Code
+.claude/settings.local.json
+.claude/worktrees
+CLAUDE.local.md

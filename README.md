@@ -30,6 +30,13 @@ npm run dev
 | `npm run typecheck` | vérification des types |
 | `npm run licences` | échoue si une licence n'est pas autorisée ou si les notices sont périmées |
 | `npm run licences:update` | met à jour `THIRD_PARTY_NOTICES.txt` |
+| `npm run hygiene` | échoue s'il manque un en-tête SPDX, ou si un fichier contient une donnée personnelle ou un secret |
+| `npm run check` | tout ce que vérifie l'intégration continue |
+| `npm run smoke` | construit l'application et y joue dans un vrai navigateur ; `npm run smoke -- <url>` essaie un site en ligne |
+| `npm run audio` | mesure le son du synthé |
+
+Il faut Node 22.18 ou plus récent. `smoke` et `audio` demandent en plus Playwright, installé à part :
+ils disent comment s'il manque.
 
 ## Structure
 
@@ -42,7 +49,7 @@ npm run dev
 - `src/audio/` : synthé basse Web Audio
 - `src/components/` : portée, manche, sélecteurs. Démo : `npm run dev` puis `#gallery`
 - `src/pwa/` : service worker, mise à jour et installation
-- `scripts/licences.ts` : licences de ce que contient `dist/`
+- `scripts/` : licences de ce que contient `dist/`, hygiène du dépôt, essai dans un navigateur, mesure du son
 - `src/app/` : écrans, navigation par hash et textes (`wording.ts`)
 - `src/App.tsx` : état de l'application, enregistrement des réponses et navigation
 
@@ -128,10 +135,15 @@ ajoute sa forme au type `Lesson` et ses écrans. Une étape est réussie à part
 
 ## Livraison
 
-`.github/workflows/ci.yml` vérifie les licences, les types, les tests et le build sur chaque pull
+`.github/workflows/ci.yml` vérifie les licences, l'hygiène, les types, les tests et le build sur chaque pull
 request. Sur `main`, il publie ensuite `dist/` sur GitHub Pages. Il faut une fois pour toutes choisir
 « GitHub Actions » comme source dans Settings > Pages. Chaque version publiée affiche son commit dans
 Réglages > À propos.
+
+## Pour aller plus loin
+
+[Architecture](docs/architecture.md), [décisions](docs/decisions.md) et [suite prévue](docs/roadmap.md).
+[CLAUDE.md](CLAUDE.md) donne les règles du projet à Claude Code, et à toute personne qui contribue.
 
 ## Conventions
 

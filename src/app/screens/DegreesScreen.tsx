@@ -3,15 +3,22 @@
 import { useState } from 'react'
 import type { BassSynth } from '../../audio'
 import { Button } from '../../components/Button'
+import { ArrowIcon } from '../../components/icons'
 import { SegmentedControl } from '../../components/SegmentedControl'
+import { droneNote, TONICS } from '../../core/degree'
 import {
-  degreeNote, droneNote, getDegree, resolution, SCALE_MODE_LABELS, SCALE_MODES, SCALES, TONICS, type DegreeId, type ScaleMode,
-} from '../../core/degree'
-import type { DegreesData } from '../../degrees'
-import { DESCRIPTION, TITLE } from '../../degrees/wording'
+  isFinished, isStagePassed, KEYS_TO_PASS, nextStage, passedTonics, resultsOf, SERIES_LENGTH, type DegreesData, type SeriesConfig,
+} from '../../degrees'
+import { DESCRIPTION, keyName, PASS_RULE, stageName, TITLE } from '../../degrees/wording'
 import type { Settings } from '../../stats'
 import { DroneControls } from '../DroneControls'
-import { useMelody } from '../useMelody'
+import { DegreesProgress } from './degrees/DegreesProgress'
+import { Explore } from './degrees/Explore'
+import { KeyFields, Panel, ResolveField } from './degrees/parts'
+import { SeriesResult } from './degrees/SeriesResult'
+import { SeriesView } from './degrees/SeriesView'
+import { useDegreePath } from './degrees/useDegreePath'
+import { useSeries } from './degrees/useSeries'
 
 export interface DegreesScreenProps {
   data: DegreesData
@@ -26,51 +33,126 @@ export interface DegreesScreenProps {
   onBack: () => void
 }
 
-/** Only proves that the pieces fit together: the exercise itself comes next. */
-export function DegreesScreen({ data, onUpdate, settings, onChange, synth, canHear, onTurnSoundOn, onBack }: DegreesScreenProps) {
-  const melody = useMelody(synth)
-  const [path, setPath] = useState<readonly DegreeId[]>([])
-  const tonic = TONICS[data.mode][0]!
-  const drone = droneNote(tonic, settings.droneRegister)
+type Tab = 'explore' | 'quiz' | 'progress'
 
-  function play(id: DegreeId) {
-    const degrees = resolution(data.mode, id)
-    setPath(degrees)
-    void melody.play(degrees.map((degree) => degreeNote(drone, degree)))
+export function DegreesScreen({ data, onUpdate, settings, onChange, synth, canHear, onTurnSoundOn, onBack }: DegreesScreenProps) {
+  const [tab, setTab] = useState<Tab>('explore')
+  const player = useDegreePath(synth)
+  const controls = useSeries({ synth, player, data, onUpdate, register: settings.droneRegister })
+  const { notation } = settings
+  const { run } = controls
+  const tonic = TONICS[data.mode][data.tonic]!
+
+  function start(config: SeriesConfig) {
+    // The next series starts from there too.
+    onUpdate((latest) => ({ ...latest, mode: config.mode, level: config.level, tonic: config.tonic }))
+    controls.start(config)
   }
 
+  /** A melody would go on in the former key. */
+  const cutting = <T,>(change: (value: T) => void) => (value: T) => {
+    player.stop()
+    change(value)
+  }
+
+  if (run && isFinished(run.series)) {
+    return (
+      <SeriesResult
+        run={run}
+        data={data}
+        notation={notation}
+        onStart={start}
+        onQuit={controls.quit}
+      />
+    )
+  }
+  if (run && canHear) {
+    return (
+      <SeriesView
+        run={run}
+        controls={controls}
+        player={player}
+        data={data}
+        onUpdate={onUpdate}
+        settings={settings}
+        onChange={onChange}
+        synth={synth}
+      />
+    )
+  }
+
+  const passed = passedTonics(resultsOf(data, data)).length
+  const next = isStagePassed(data, data) ? nextStage(data, (stage) => isStagePassed(data, stage)) : null
   return (
-    <div className="mx-auto grid max-w-2xl gap-6">
+    <div className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-5">
       <div>
         <Button variant="ghost" className="-ml-5" onClick={onBack}>Retour à l’accueil</Button>
         <h1 className="text-2xl font-bold">{TITLE}</h1>
         <p className="text-muted">{DESCRIPTION}</p>
       </div>
-      {canHear ? (
-        <>
-          <DroneControls synth={synth} tonic={tonic} settings={settings} onChange={onChange} />
-          <SegmentedControl<ScaleMode>
-            label="Mode"
-            options={SCALE_MODES.map((value) => ({ value, label: SCALE_MODE_LABELS[value] }))}
-            value={data.mode}
-            onChange={(mode) => onUpdate((latest) => ({ ...latest, mode }))}
-          />
-          <div role="group" aria-label="Degrés" className="grid grid-cols-4 gap-2">
-            {SCALES[data.mode].map((id) => (
-              <Button
-                key={id}
-                variant={melody.step !== null && id === path[melody.step] ? 'primary' : 'secondary'}
-                aria-label={getDegree(id).spoken}
-                onClick={() => play(id)}
-              >
-                {getDegree(id).label}
-              </Button>
-            ))}
-          </div>
-          {melody.blocked && <p role="status">Le son n’a pas démarré. Touche encore un degré.</p>}
-        </>
+      <SegmentedControl<Tab>
+        label="Partie"
+        hideLabel
+        options={[
+          { value: 'explore', label: 'Explorer' },
+          { value: 'quiz', label: 'Quiz' },
+          { value: 'progress', label: 'Résultats' },
+        ]}
+        value={tab}
+        onChange={(value) => {
+          player.stop()
+          // Nothing there could stop it.
+          if (value === 'progress') synth.drone.stop()
+          setTab(value)
+        }}
+      />
+      {!canHear && tab !== 'progress' ? (
+        <Panel>
+          <p>Le son est coupé. Cet exercice se fait à l’oreille : il lui faut le son.</p>
+          <Button onClick={onTurnSoundOn}>Activer le son</Button>
+        </Panel>
       ) : (
-        <Button onClick={onTurnSoundOn}>Activer le son</Button>
+        <>
+          {player.blocked && (
+            <Panel><p role="alert">Le son n’a pas démarré. Touche de nouveau le bouton pour réessayer.</p></Panel>
+          )}
+          {tab === 'explore' && (
+            <Explore data={data} synth={synth} player={player} drone={droneNote(tonic, settings.droneRegister)} />
+          )}
+          {tab === 'quiz' && (
+            <section className="grid gap-3 rounded-xl bg-surface p-4">
+              <p>
+                {SERIES_LENGTH} questions en {keyName(data.mode, data.tonic, notation)}. Écoute la phrase d’installation,
+                puis trouve chaque degré.
+              </p>
+              <Button className="min-h-14 text-lg" onClick={() => start(data)}>
+                Commencer la série
+                <ArrowIcon />
+              </Button>
+              <p className="text-sm text-muted">
+                {passed >= KEYS_TO_PASS
+                  ? next
+                    ? `Niveau réussi. Pour la suite : ${stageName(next)}.`
+                    : 'Tous les niveaux sont réussis, en majeur et en mineur.'
+                  : `Tonalités réussies à ce niveau : ${passed} sur ${KEYS_TO_PASS}. ${PASS_RULE}`}
+              </p>
+            </section>
+          )}
+          {tab === 'progress' ? (
+            <DegreesProgress data={data} onUpdate={onUpdate} notation={notation} />
+          ) : (
+            <>
+              <KeyFields data={data} onUpdate={cutting(onUpdate)} notation={notation} />
+              {tab === 'quiz' && <ResolveField data={data} onUpdate={onUpdate} />}
+              <DroneControls
+                synth={synth}
+                tonic={tonic}
+                settings={settings}
+                onChange={(patch) => (patch.droneRegister ? cutting(onChange)(patch) : onChange(patch))}
+              />
+            </>
+          )}
+        </>
       )}
     </div>
   )
